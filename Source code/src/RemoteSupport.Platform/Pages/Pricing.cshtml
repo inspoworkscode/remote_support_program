@@ -38,6 +38,7 @@
 <section class="section" style="padding-top:20px">
     <div class="wrap grid2">
         <div class="card price-card" id="full">
+            <span class="ux-pop-badge">Most Popular · Full Team</span>
             <h2 style="margin-top:0">The full version</h2>
             <div class="price" id="price">R500 <small>/ month</small></div>
             <p class="muted" id="note">For five people. Billed monthly in South African rand, by card. No VAT is charged.</p>
@@ -75,25 +76,28 @@
     </div>
     @* The Free version (back 2026-10-25, §163): one computer, unattended, nothing to pay. *@
     <div class="wrap" style="margin-top:18px">
-        <div class="card" id="freeVersion">
-            <h2 style="margin-top:0">@RemoteSupport.Shared.FreePlan.FreeFullName <span class="price" style="font-size:22px">nothing to pay</span></h2>
-            <p class="muted">One person reaching <strong>one</strong> computer of their own, unattended with its password — screen, control, files and printing.
-                No card. Upgrade to the Basic version or the full version any time, keeping everything.</p>
+        <div class="card" id="freeVersion" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
+            <div style="flex:1 1 500px">
+                <h2 style="margin-top:0">@RemoteSupport.Shared.FreePlan.FreeFullName <span class="price" style="font-size:22px">nothing to pay</span></h2>
+                <p class="muted" style="margin:0">One person reaching <strong>one</strong> computer of their own, unattended with its password — screen, control, files and printing.
+                    No card. Upgrade to the Basic version or the full version any time, keeping everything.</p>
+            </div>
+            <a class="btn" href="/remote-workers">See remote worker plans</a>
         </div>
     </div>
 </section>
 
 <section class="section alt">
     <div class="wrap grid2">
-        <div>
-            <h2>Paying</h2>
+        <div class="card">
+            <h2 style="margin-top:0">Paying</h2>
             <p>In South Africa you pay monthly, by credit or debit card through PayFast; we never see your card. Add or remove people whenever you
                 like, up to five — the price stays the same. Cancel any time from Billing: nothing more is
                 charged, and the service carries on to the end of the month you have paid for. No part-month refunds; a payment taken in error is
                 refunded in full. The details are in our <a href="/terms/ZA">terms</a>.</p>
         </div>
-        <div>
-            <h2>Outside South Africa</h2>
+        <div class="card">
+            <h2 style="margin-top:0">Outside South Africa</h2>
             <p>We open in South Africa first, then the United States, Canada, the United Kingdom and Europe, at the prices above. Choose your country
                 when you sign up and we will put you on the list and tell you the day it opens.</p>
         </div>
@@ -103,12 +107,27 @@
 <section class="section">
     <div class="wrap">
         <h2>Questions about the price</h2>
-        <div class="facts" style="margin-top:16px">
-            <div class="card fact"><h3>Who counts as a person?</h3><p>Everybody who can sign in — technicians, supervisors and office administrators alike. One person doing several jobs is one person. One owner who only runs the company is free.</p></div>
-            <div class="card fact" id="moreOnRequest"><h3>Why five, and can I have more?</h3><p>@Pricing.WhyFive If you need more, ask us from your Billing page. If we agree, each seat past five is <span id="extraSeat">@Pricing.Money(Pricing.For("ZA"), Pricing.For("ZA").ExtraSeat)</span> a month, and you see the new price, and accept it, before anybody is added.</p></div>
-            <div class="card fact"><h3>Why a waiting list?</h3><p>We let in a few companies at a time, so each one gets our full attention while it sets up. If every place is taken when you sign up, you join the waiting list and we email you the moment one opens.</p></div>
-            <div class="card fact"><h3>Is there VAT?</h3><p>No. We are not registered for VAT; the price is what you pay. If that ever changes we tell you at least 30 days before.</p></div>
-            <div class="card fact"><h3>What if a payment fails?</h3><p>PayFast tries the card again, and we email you with a link to change it. The service is suspended only if it is more than 14 days late — and starts again as soon as it is paid.</p></div>
+        <div class="ux-faq-list">
+            <details class="ux-faq" open>
+                <summary>Who counts as a person?</summary>
+                <p>Everybody who can sign in — technicians, supervisors and office administrators alike. One person doing several jobs is one person. One owner who only runs the company is free.</p>
+            </details>
+            <details class="ux-faq" id="moreOnRequest" open>
+                <summary>Why five, and can I have more?</summary>
+                <p>@Pricing.WhyFive If you need more, ask us from your Billing page. If we agree, each seat past five is <span id="extraSeat">@Pricing.Money(Pricing.For("ZA"), Pricing.For("ZA").ExtraSeat)</span> a month, and you see the new price, and accept it, before anybody is added.</p>
+            </details>
+            <details class="ux-faq">
+                <summary>Why a waiting list?</summary>
+                <p>We let in a few companies at a time, so each one gets our full attention while it sets up. If every place is taken when you sign up, you join the waiting list and we email you the moment one opens.</p>
+            </details>
+            <details class="ux-faq">
+                <summary>Is there VAT?</summary>
+                <p>No. We are not registered for VAT; the price is what you pay. If that ever changes we tell you at least 30 days before.</p>
+            </details>
+            <details class="ux-faq">
+                <summary>What if a payment fails?</summary>
+                <p>PayFast tries the card again, and we email you with a link to change it. The service is suspended only if it is more than 14 days late — and starts again as soon as it is paid.</p>
+            </details>
         </div>
     </div>
 </section>

@@ -312,6 +312,9 @@ var productName = app.Configuration["Platform:ProductName"] ?? "The Remote Suppo
 if (args.Length > 0 && args[0] == "seed-loadtest")
     return await LoadTestSeed.RunAsync(args, app.Services.GetRequiredService<IDbContextFactory<PlatformDb>>());
 if (args.Length > 0 && args[0] != "run")
+{
+    if (args[0] is "create-tenant" or "list-tenants")
+        Console.WriteLine($"Database: {dbDescription}");
     return await Cli.RunAsync(args, tenants,
         app.Services.GetRequiredService<PlatformMailService>(),
         app.Services.GetRequiredService<TrialNoticeService>(),
@@ -320,6 +323,7 @@ if (args.Length > 0 && args[0] != "run")
         app.Services.GetRequiredService<PlatformAdmins>(),
         app.Services.GetRequiredService<PayfastService>(), app.Services.GetRequiredService<PilotService>(),
         app.Services.GetRequiredService<MicrosoftSignIn>());
+}
 
 // Signing somebody out reaches their console at once (2026-10-01): the hub closes it and every
 // session window they had open. A change made through this process is checked at once; one made
@@ -372,7 +376,15 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.Context.Request.Path.StartsWithSegments("/shots")
+         || ctx.Context.Request.Path.StartsWithSegments("/img"))
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+    }
+});
 app.UseAuthentication();
 // The company's own clock for everything this request shows or reads (2026-10-05, CompanyClock) —
 // never the server's, which is UTC on the live server. No company (the platform owner, a visitor):
@@ -1174,6 +1186,13 @@ app.MapGet("/downloads/{slug}/technician.zip", async (string slug, HttpContext c
     var t = await tenants.BySlugAsync(slug);
     if (t == null || !payloads.TechnicianAvailable) return Results.NotFound();
     return Results.File(await payloads.BuildTechnicianZipAsync(t), "application/zip", $"{t.Slug}-technician-console.zip");
+});
+app.MapGet("/downloads/{slug}/technician-setup.exe", async (string slug, HttpContext ctx) =>
+{
+    if (!MayDownloadConsole(ctx, slug)) return Results.Unauthorized();
+    var t = await tenants.BySlugAsync(slug);
+    if (t == null || !payloads.TechnicianInstallerAvailable) return Results.NotFound();
+    return Results.File(payloads.TechnicianInstallerPath, "application/vnd.microsoft.portable-executable", $"{t.Slug}-technician-setup.exe");
 });
 // The console as one .exe (2026-10-01): the SAME file for every company, as the customers' is, so it
 // can be signed. Its name and this address are how it learns whose it is (DownloadIdentity).

@@ -1,7 +1,7 @@
 ; Inno Setup script for a technician workstation.
 ; Compile after running build.ps1 (payload lives in ..\dist\technician).
 
-#define AppName "Remote Support Technician"
+#define AppName "Remote Support Technician Setup"
 
 ; The publisher - see the same note in client.iss and in Directory.Build.props. Fixed, ours,
 ; and the name that goes on the code-signing certificate.
@@ -13,6 +13,10 @@
 #define AppVersion "1.0.0"
 #endif
 #define TechExe "RemoteSupport.Technician.exe"
+
+#ifndef TechPayloadDir
+#define TechPayloadDir "..\dist\technician"
+#endif
 
 [Setup]
 AppId={{B7F3A1C2-9E4D-4A11-8C55-RS-TECH-0002}
@@ -29,15 +33,10 @@ PrivilegesRequired=lowest
 WizardStyle=modern
 
 [Files]
-Source: "..\dist\technician\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-
-[Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#TechExe}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#TechExe}"; Tasks: desktopicon
-Name: "{group}\Uninstall"; Filename: "{uninstallexe}"
-
-[Tasks]
-Name: desktopicon; Description: "Create a desktop icon"; GroupDescription: "Shortcuts"
+; This generic installer must not bake in one tenant's branding. The downloaded console asks for
+; the tenant code on first launch, fetches that tenant's branding from the platform, then creates
+; its normal company-specific install and shortcuts.
+Source: "{#TechPayloadDir}\{#TechExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
 Filename: "{app}\{#TechExe}"; Description: "Launch the Technician Console"; Flags: nowait postinstall skipifsilent

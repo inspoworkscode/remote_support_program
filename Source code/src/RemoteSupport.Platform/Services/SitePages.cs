@@ -23,15 +23,15 @@ public static class SitePages
     /// </summary>
     public static class Shots
     {
-        public static readonly SiteShot Console = new("console", "png", 1860, 1060,
+        public static readonly SiteShot Console = new("console", "png", 1860, 1005,
             "The technician's console: customers' computers listed under each customer, online or not, with chat beside them");
-        public static readonly SiteShot Session = new("session", "jpg", 1720, 1060,
+        public static readonly SiteShot Session = new("session", "jpg", 1720, 1005,
             "A remote session: the customer's screen in the console, with the toolbar above and who is connected below");
-        public static readonly SiteShot Tickets = new("tickets", "png", 1860, 1080,
+        public static readonly SiteShot Tickets = new("tickets", "png", 1860, 1005,
             "A workshop ticket: the queue on the left, and the job's story step by step on the right with the next steps as buttons");
         public static readonly SiteShot Performance = new("performance", "png", 860, 660,
             "A computer's processor, memory, disk and network, live, without connecting to it");
-        public static readonly SiteShot Request = new("request", "png", 520, 742,
+        public static readonly SiteShot Request = new("request", "png", 520, 824,
             "The customer's Request support window: their name, what is wrong, and a picture of their screen");
         public static readonly SiteShot Allow = new("allow", "png", 540, 500,
             "The prompt on the customer's screen asking them to allow the connection, with the IT company's name and logo");

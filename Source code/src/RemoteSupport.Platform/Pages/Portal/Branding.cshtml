@@ -102,9 +102,9 @@
 // what the installed apps actually use. It is duplicated here rather than shared because the
 // platform targets Linux and cannot reference the WinForms UI project. If one changes, change
 // both — the numbers are the standard WCAG 2.1 formula, so they should not need to.
-const DARK_GROUND = '#0b1016', DARK_PANEL = '#121a23', DARK_PANEL_HI = '#1b2633',
-      DARK_INK = '#eef3f8', DARK_MUTED = '#93a4b6',
-      LIGHT_PANEL = '#ffffff', LIGHT_INK = '#182235', LIGHT_MUTED = '#64748b';
+const DARK_GROUND = '#09090b', DARK_PANEL = '#141417', DARK_PANEL_HI = '#1f1f25',
+      DARK_INK = '#fafafa', DARK_MUTED = '#a1a1aa',
+      LIGHT_PANEL = '#ffffff', LIGHT_INK = '#0f172a', LIGHT_MUTED = '#475569';
 
 function rgb(hex){ const h=hex.replace('#',''); return [0,2,4].map(i=>parseInt(h.substr(i,2),16)); }
 function lum(hex){

@@ -34,6 +34,7 @@ public sealed class DashboardService
         public int OpenTotal => Open + InProgress + OnHold;
         public int Urgent, High;
         public int Unassigned, Mine;
+        public List<Row> OpenWork = new();
 
         // ---- ageing ----
         public Row? Oldest;
@@ -89,6 +90,7 @@ public sealed class DashboardService
         // (Clint, 2026-10-13). Those are the office's and the supervisors': the Billing queue filter shows them.
         d.Unassigned = openTickets.Count(t => string.IsNullOrWhiteSpace(t.AssignedTo) && t.Lane == (int)WorkLane.Bench);
         d.Mine = rows.Count(r => Assignees.Has(r.AssignedTo, me));
+        d.OpenWork = rows.OrderByDescending(r => r.UpdatedUtc).Take(25).ToList();
 
         d.Oldest = rows.OrderBy(r => r.CreatedUtc).FirstOrDefault();
         d.Stale = rows.Where(r => r.IdleDays >= 7).OrderBy(r => r.UpdatedUtc).Take(8).ToList();

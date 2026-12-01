@@ -2,28 +2,41 @@
 @model RemoteSupport.Platform.Pages.Portal.TicketsModel
 @{ ViewData["Title"] = "Tickets"; ViewData["Section"] = "portal"; }
 <section class="portal"><div class="wrap">
-    <h1>
-        @(Model.CanSeeAll ? "Tickets" : "My tickets")
-        @if (Model.WorksTickets) { <a class="btn btn-accent" style="float:right" href="/portal/tickets/new">New ticket</a> }
-        <a class="btn" style="float:right;margin-right:8px" href="/portal/recurring">Recurring tasks</a>
-    </h1>
-    @if (Model.CanSeeAll)
-    {
-        <p class="muted tintro">Every job: general work, walk ins, workshop bookings, call outs and remote support. Anyone in the office can raise one and assign it.</p>
-    }
-    else
-    {
-        @* Said out loud rather than left to be inferred from a short list. Somebody who cannot see
-           a colleague's ticket should know that is the rule and not think the queue is empty. *@
-        <p class="muted tintro">
-            Your own jobs, plus anything nobody has been given yet — those are yours to pick up.
-            A colleague's tickets are not shown.
-            @if (Model.PoolCount > 0)
+    <div class="page-head-bar">
+        <div>
+            <h1>@(Model.CanSeeAll ? "Tickets" : "My tickets")</h1>
+            @if (Model.CanSeeAll)
             {
-                <text> </text><a href="/portal/tickets?filter=unassigned"><strong>@Model.PoolCount waiting for somebody.</strong></a>
+                <p class="page-head-sub tintro">Every job: general work, walk ins, workshop bookings, call outs and remote support. Anyone in the office can raise one and assign it.</p>
             }
-        </p>
-    }
+            else
+            {
+                @* Said out loud rather than left to be inferred from a short list. Somebody who cannot see
+                   a colleague's ticket should know that is the rule and not think the queue is empty. *@
+                <p class="page-head-sub tintro">
+                    Your own jobs, plus anything nobody has been given yet — those are yours to pick up.
+                    A colleague's tickets are not shown.
+                    @if (Model.PoolCount > 0)
+                    {
+                        <text> </text><a href="/portal/tickets?filter=unassigned"><strong>@Model.PoolCount waiting for somebody.</strong></a>
+                    }
+                </p>
+            }
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-dark" href="/portal/recurring">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12A9 9 0 0 1 18 5.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>
+                Recurring tasks
+            </a>
+            @if (Model.WorksTickets)
+            {
+                <a class="btn btn-accent" href="/portal/tickets/new">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    New ticket
+                </a>
+            }
+        </div>
+    </div>
 
     @if (!string.IsNullOrEmpty(Model.FilterLabel))
     {
@@ -102,7 +115,25 @@
         </label>
     </form>
 
-    @if (Model.Tickets.Count == 0) { <div class="card">No tickets match this filter.</div> }
+    @if (Model.Tickets.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state">
+                <div class="empty-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                </div>
+                <p class="empty-title">No Tickets Found</p>
+                <p class="empty-sub">No tickets match this filter. Create a new ticket or clear your current filter criteria.</p>
+                @if (Model.WorksTickets)
+                {
+                    <a class="btn btn-accent" href="/portal/tickets/new">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Create Ticket
+                    </a>
+                }
+            </div>
+        </div>
+    }
     else if (!Model.Grouped)
     {
         <div class="card">

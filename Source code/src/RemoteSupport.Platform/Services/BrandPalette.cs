@@ -24,12 +24,12 @@ public static class BrandPalette
     private const double MinContrast = 4.5;
 
     /// <summary>The card a tenant's text sits on. Must match --card in site.css.</summary>
-    private static readonly (int r, int g, int b) Card = (0x12, 0x1A, 0x23);
+    private static readonly (int r, int g, int b) Card = (0x14, 0x14, 0x17);
 
     public static string CssVariables(string primaryHex, string accentHex)
     {
-        var primary = Parse(primaryHex, (0x7C, 0x3A, 0xED));
-        var accent = Parse(accentHex, (0x60, 0xA5, 0xFA));
+        var primary = Parse(primaryHex, (0x2E, 0x85, 0x24));
+        var accent = Parse(accentHex, (0x72, 0xC0, 0x52));
 
         // THE SIGNATURE COMES FROM THE ACCENT, not the primary. Branding defines primary as the
         // BANNER colour and accent as the BUTTON colour — one is a background, the other a

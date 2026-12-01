@@ -13,7 +13,7 @@ public sealed class Branding
     public string PrimaryColor { get; set; } = "#1F4E79";
     public string AccentColor { get; set; } = "#2E9BFF";
     public string Logo { get; set; } = "logo.png";
-    public string ServerUrl { get; set; } = "wss://support.example.com";
+    public string ServerUrl { get; set; } = "http://localhost:8080/";
     public string WelcomeText { get; set; } = "Need help? Request a support session and one of our technicians will connect with you.";
 
     // ---- appearance ----

@@ -7,7 +7,7 @@ namespace RemoteSupport.Technician;
 /// <summary>Technician control connection to /ws/tech, plus the REST login call.</summary>
 public sealed class TechLink
 {
-    private readonly string _httpBase;
+    private string _httpBase;
     private readonly string _wsBase;
     private WsConnection? _ws;
     private readonly object _lock = new();
@@ -160,6 +160,7 @@ public sealed class TechLink
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            //_httpBase = "http://192.168.1.5:8090";
             var resp = await http.PostAsJsonAsync($"{_httpBase}{path}", body, Json.Options);
             var json = await resp.Content.ReadAsStringAsync();
             System.Text.Json.JsonElement doc;

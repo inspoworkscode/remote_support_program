@@ -2,77 +2,135 @@
 @model RemoteSupport.Platform.Pages.Portal.ClientsModel
 @{ ViewData["Title"] = "Clients"; ViewData["Section"] = "portal"; }
 <section class="portal"><div class="wrap">
-    <h1>Clients <span class="pill pill-muted" id="clientCount">@Model.Clients.Count</span>
-        @if (Model.CanImport) { <a class="btn btn-sm" href="/portal/clients/import" style="float:right">Import clients</a> }
-    </h1>
-    <p class="muted">Your customers. Tickets link to a client so all their work and history sits together.</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>Clients <span class="pill pill-muted" id="clientCount">@Model.Clients.Count</span></h1>
+            <p class="page-head-sub">Your customers. Tickets link to a client so all their work and history sits together.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="/portal/clients">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                Refresh
+            </a>
+            @if (Model.CanImport)
+            {
+                <a class="btn btn-dark" href="/portal/clients/import">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Import Clients
+                </a>
+            }
+            <button type="button" class="btn btn-accent" onclick="openAddClient()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add Client
+            </button>
+        </div>
+    </div>
+
     @if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert alert-ok">@Model.Message</div> }
     @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
 
-    @*
-        The list has the full width, and Add a client folds away above it. Contact person, phone,
-        email and address are each a column of their own (Clint, 2026-09-28) — squeezed beside the
-        form, an email address broke after every few letters. The form is open when there is nothing
-        to list yet, which is when adding one is the only thing to do.
-    *@
-    <details class="card form" style="margin-bottom:18px" open="@(Model.Clients.Count == 0 && string.IsNullOrEmpty(Model.Search))">
-        <summary style="cursor:pointer;font-weight:700;font-size:17px">Add a client</summary>
-        <div style="max-width:640px;margin-top:10px">
-            <form method="post" asp-page-handler="Add">
+    <div class="card" style="padding:0">
+        <div class="card-head" style="padding:14px 18px;margin-bottom:0">
+            <div>
+                <h3 style="display:flex;align-items:center;gap:8px;font-size:18px;margin:0">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--grape)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Clients List
+                </h3>
+                <p class="muted" style="font-size:12px;margin:2px 0 0">Manage customer contacts, addresses, and linked support history</p>
+            </div>
+            <form method="get" class="card-tools" onsubmit="return searchNow()">
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input name="search" id="clientSearch" value="@Model.Search" placeholder="Search name, contact, phone or email..." autocomplete="off" oninput="searchAsYouType()">
+                </div>
+                <button class="btn btn-sm" type="submit">Search</button>
+                <a class="btn btn-sm" href="/portal/clients" id="clientClear" onclick="return clearSearch()" style="@(string.IsNullOrEmpty(Model.Search) ? "display:none" : "")">Clear</a>
+            </form>
+        </div>
+
+        <div id="clientResults">
+        @if (Model.Clients.Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </div>
+                <p class="empty-title">@(string.IsNullOrEmpty(Model.Search) ? "No Clients Found" : "No Matching Clients")</p>
+                <p class="empty-sub">
+                    @(string.IsNullOrEmpty(Model.Search)
+                        ? "No clients found in your workspace. Add a client to organize machines, tickets, and billing history."
+                        : "No client matches your current search filter. Try another keyword or clear the search.")
+                </p>
+                <button type="button" class="btn btn-accent" onclick="openAddClient()">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Client
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table style="border:0;border-radius:0;box-shadow:none">
+                    <tr><th>Name</th><th>Contact person</th><th>Phone</th><th>Email</th><th>Address</th><th>Tickets</th><th>Actions</th></tr>
+                    @foreach (var c in Model.Clients)
+                    {
+                        var counts = Model.CountsFor(c.Id);
+                        <tr>
+                            <td><a href="@(PortalAddresses.Client(c.Number))"><strong>@c.Name</strong></a></td>
+                            <td>@c.ContactName</td>
+                            <td style="white-space:nowrap">@c.Phone</td>
+                            <td style="overflow-wrap:anywhere">@c.Email</td>
+                            <td style="white-space:pre-line">@c.Address</td>
+                            <td>@counts.all @if (counts.open > 0) { <span class="pill pill-warn">@counts.open open</span> }</td>
+                            <td><a class="btn btn-sm" href="@(PortalAddresses.Client(c.Number))">Open</a></td>
+                        </tr>
+                    }
+                </table>
+            </div>
+        }
+        </div>
+    </div>
+
+    <dialog id="addClientModal" class="moda-dialog" aria-labelledby="addClientTitle">
+        <div class="moda-dialog-head">
+            <h3 id="addClientTitle">Add a client</h3>
+            <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeAddClient()">✕</button>
+        </div>
+        <div class="moda-dialog-body">
+            <form method="post" asp-page-handler="Add" class="form">
                 <label>Name (company or person)</label>
-                <input name="name" id="newName" required autocomplete="off" oninput="lookAhead(this.value)">
+                <input name="name" id="newName" required autocomplete="off" oninput="lookAhead(this.value)" placeholder="e.g. Acme Manufacturing">
                 @* live matches as you type, so an existing customer is never entered twice *@
                 <div id="matches" style="margin-top:6px"></div>
-                <label>Contact person</label><input name="contact">
+                <label>Contact person</label><input name="contact" placeholder="Primary contact name">
                 <div class="row">
-                    <div><label>Phone</label><input name="phone"></div>
-                    <div><label>Email</label><input name="email" type="email"></div>
+                    <div><label>Phone</label><input name="phone" placeholder="+27 ..."></div>
+                    <div><label>Email</label><input name="email" type="email" placeholder="contact@company.com"></div>
                 </div>
-                <label>Address</label><textarea name="address" rows="2"></textarea>
-                <label>Notes</label><textarea name="notes" rows="2"></textarea>
-                <div class="actions"><button class="btn btn-accent" type="submit">Add client</button></div>
+                <label>Address</label><textarea name="address" rows="2" placeholder="Street address or suburb"></textarea>
+                <label>Notes</label><textarea name="notes" rows="2" placeholder="Optional internal notes"></textarea>
+                <div class="actions" style="display:flex;gap:8px;justify-content:flex-end">
+                    <button type="button" class="btn" onclick="closeAddClient()">Cancel</button>
+                    <button class="btn btn-accent" type="submit">Add client</button>
+                </div>
             </form>
-            <p class="muted" style="font-size:13px;margin-top:10px">If the name already exists, we reuse that client instead of creating a duplicate.</p>
+            <p class="muted" style="font-size:12.5px;margin:12px 0 0">If the name already exists, we reuse that client instead of creating a duplicate.</p>
         </div>
-    </details>
-
-    @* The list narrows as you type (Clint, 2026-09-29: "as you start to type characters it brings up
-       clients with those characters automatically same as the add client works"). It asks THIS page
-       for its own search result and swaps the list in, so both boxes match by the same rule —
-       ClientService.SearchAsync — and Search still works by Enter, and in a browser with no script. *@
-    <form method="get" style="margin-bottom:14px;display:flex;gap:10px" onsubmit="return searchNow()">
-        <input name="search" id="clientSearch" value="@Model.Search" placeholder="Search name, contact, phone or email" autocomplete="off"
-               oninput="searchAsYouType()" style="flex:1;padding:11px 13px;border:1px solid var(--line);border-radius:10px">
-        <button class="btn" type="submit">Search</button>
-        <a class="btn" href="/portal/clients" id="clientClear" onclick="return clearSearch()" style="@(string.IsNullOrEmpty(Model.Search) ? "display:none" : "")">Clear</a>
-    </form>
-    <div id="clientResults">
-    @if (Model.Clients.Count == 0)
-    {
-        <div class="card">@(string.IsNullOrEmpty(Model.Search) ? "No clients yet. Add your first one above, or import your list." : "No client matches that search.")</div>
-    }
-    else
-    {
-        <table>
-            <tr><th>Name</th><th>Contact person</th><th>Phone</th><th>Email</th><th>Address</th><th>Tickets</th><th></th></tr>
-            @foreach (var c in Model.Clients)
-            {
-                var counts = Model.CountsFor(c.Id);
-                <tr>
-                    <td><a href="@(PortalAddresses.Client(c.Number))"><strong>@c.Name</strong></a></td>
-                    <td>@c.ContactName</td>
-                    <td style="white-space:nowrap">@c.Phone</td>
-                    <td style="font-size:13px;overflow-wrap:anywhere">@c.Email</td>
-                    <td style="font-size:13px;white-space:pre-line">@c.Address</td>
-                    <td>@counts.all @if (counts.open > 0) { <span class="pill pill-warn">@counts.open open</span> }</td>
-                    <td><a class="btn btn-sm" href="@(PortalAddresses.Client(c.Number))">Open</a></td>
-                </tr>
-            }
-        </table>
-    }
-    </div>
+    </dialog>
 </div></section>
 <script>
+function openAddClient() {
+  var d = document.getElementById('addClientModal');
+  if (d && d.showModal) { d.showModal(); document.getElementById('newName').focus(); }
+}
+function closeAddClient() {
+  var d = document.getElementById('addClientModal');
+  if (d && d.close) d.close();
+}
+document.getElementById('addClientModal').addEventListener('click', function (e) {
+  if (e.target === this) closeAddClient();
+});
+@if (!string.IsNullOrEmpty(Model.Error)) { <text>openAddClient();</text> }
 // ---- the search bar, as you type ----
 var searchTimer, searchSeq = 0;
 function searchAsYouType() { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 200); }

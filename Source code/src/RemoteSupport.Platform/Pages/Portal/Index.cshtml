@@ -7,56 +7,192 @@
     var d = Model.D;
 }
 <section class="portal"><div class="wrap">
-    <h1>@Model.Tenant.CompanyName <span class="pill @Model.StatusPill">@Model.StatusText</span></h1>
-    <p class="muted">Good day, @Model.Me. @d.OpenTotal open @(d.OpenTotal == 1 ? "job" : "jobs"), @d.OpenedToday opened today, @d.ClosedToday closed today.</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>@Model.Tenant.CompanyName <span class="pill @Model.StatusPill">@Model.StatusText</span></h1>
+            <p class="page-head-sub">Good day, @Model.Me. @d.OpenTotal open @(d.OpenTotal == 1 ? "job" : "jobs"), @d.OpenedToday opened today, @d.ClosedToday closed today.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="/portal">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                Refresh
+            </a>
+            <a class="btn" href="/portal/tickets">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                All tickets
+            </a>
+            <a class="btn btn-dark" href="/portal/clients">
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                Clients
+            </a>
+            @if (Model.WorksTickets)
+            {
+                <a class="btn btn-accent" href="/portal/tickets/new">
+                    <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    New ticket
+                </a>
+            }
+        </div>
+    </div>
     @if (Model.Tenant.TrialExpired) { <div class="alert alert-bad">Your trial has ended and technicians can no longer sign in. <a href="/portal/billing">Activate your subscription</a> to continue.</div> }
 
     <!-- ---------- the numbers that decide what you do next ---------- -->
     <div class="stats">
         <a class="stat" href="/portal/tickets?filter=open" style="text-decoration:none;color:inherit">
-            <div class="n">@d.OpenTotal</div>
-            <div class="l">Open jobs</div>
-            <div style="margin-top:8px">
-                <span class="pill pill-warn">@d.Open new</span>
-                <span class="pill pill-muted">@d.InProgress in progress</span>
-                @if (d.OnHold > 0) { <span class="pill pill-muted">@d.OnHold on hold</span> }
+            <div class="stat-top">
+                <div>
+                    <div class="l">Open jobs</div>
+                    <div class="n">@d.OpenTotal</div>
+                </div>
+                <span class="stat-ico is-blue" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>
+                </span>
+            </div>
+            <div style="margin-top:4px;font-size:11.5px" class="muted">
+                @d.Open open · @d.InProgress in progress@(d.OnHold > 0 ? $" · {d.OnHold} on hold" : "")
             </div>
         </a>
         <a class="stat" href="/portal/tickets?filter=unassigned" style="text-decoration:none;color:inherit">
-            <div class="n">@d.Unassigned</div>
-            <div class="l">Unassigned</div>
-            <div style="margin-top:8px" class="muted">Nobody has picked these up.</div>
+            <div class="stat-top">
+                <div>
+                    <div class="l">Unassigned</div>
+                    <div class="n">@d.Unassigned</div>
+                </div>
+                <span class="stat-ico is-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                </span>
+            </div>
+            <div style="margin-top:6px;font-size:12px" class="muted">Nobody has picked these up.</div>
         </a>
         <a class="stat" href="/portal/tickets?filter=mine" style="text-decoration:none;color:inherit">
-            <div class="n">@d.Mine</div>
-            <div class="l">Assigned to me</div>
-            <div style="margin-top:8px" class="muted">@Model.Me</div>
+            <div class="stat-top">
+                <div>
+                    <div class="l">Assigned to me</div>
+                    <div class="n">@d.Mine</div>
+                </div>
+                <span class="stat-ico is-ok" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+            </div>
+            <div style="margin-top:6px;font-size:12px" class="muted">@Model.Me</div>
         </a>
         <a class="stat" href="/portal/tickets?filter=urgent" style="text-decoration:none;color:inherit">
-            <div class="n">@(d.Urgent + d.High)</div>
-            <div class="l">Urgent or high priority</div>
-            <div style="margin-top:8px">
+            <div class="stat-top">
+                <div>
+                    <div class="l">Urgent or high priority</div>
+                    <div class="n">@(d.Urgent + d.High)</div>
+                </div>
+                <span class="stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                </span>
+            </div>
+            <div style="margin-top:6px">
                 @if (d.Urgent > 0) { <span class="pill pill-bad">@d.Urgent urgent</span> }
                 @if (d.High > 0) { <span class="pill pill-warn">@d.High high</span> }
-                @if (d.Urgent + d.High == 0) { <span class="muted">Nothing pressing.</span> }
+                @if (d.Urgent + d.High == 0) { <span class="muted" style="font-size:12px">Nothing pressing.</span> }
             </div>
         </a>
     </div>
 
-    <!-- ---------- Latest activity (2026-10-26, HANDOVER §164): every update on every ticket, as it is posted ---------- -->
-    <a class="kb-item" href="/portal/activity" style="margin:-8px 0 14px">
-        <div class="kb-t">🕘 Latest activity <span class="pill @(Model.ActivityNew > 0 ? "pill-warn" : "pill-muted")" data-activity-count>@(Model.ActivityNew > 0 ? RemoteSupport.Shared.ActivityWords.Count(Model.ActivityNew) + " new" : "nothing new")</span></div>
-        <div class="kb-s">Every comment, stage change, customer reply and assignment on the tickets, newest first — all of them, or only yours.</div>
-    </a>
-
-    <!-- ---------- the knowledge base (3.8.5): "an option on all user's dashboards" ---------- -->
-    <a class="kb-item" href="/portal/kb" style="margin:-8px 0 28px">
-        <div class="kb-t">📘 Knowledge base <span class="pill pill-muted">@Model.KbCount</span></div>
-        <div class="kb-s">How things are done — in General, and for each client. Search it, write a new article, or edit one.</div>
-    </a>
+    <!-- ---------- ModaOps Summary Card: live work queue right below KPI cards ---------- -->
+    <div class="card" style="padding:0;margin-bottom:20px;overflow:hidden">
+        <div class="card-head" style="padding:14px 18px;margin-bottom:0">
+            <div>
+                <h3 style="display:flex;align-items:center;gap:8px;margin:0">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--grape)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+                    Support Work Summary
+                </h3>
+                <p class="muted" style="font-size:12px;margin:2px 0 0">Live open tickets, call outs, and workshop items synchronized across your workspace</p>
+            </div>
+            <div class="card-tools">
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input id="dashSummarySearch" type="search" placeholder="Search ticket #, subject, client..." autocomplete="off" oninput="filterWorkSummary()">
+                </div>
+                <select id="dashSummaryStatus" aria-label="Filter by status" onchange="filterWorkSummary()" style="min-height:32px;font-size:12px;padding:4px 10px">
+                    <option value="">All Statuses</option>
+                    <option value="Open">Open</option>
+                    <option value="InProgress">In progress</option>
+                    <option value="OnHold">On hold</option>
+                </select>
+                <a class="btn btn-sm" href="/portal/tickets">All tickets</a>
+            </div>
+        </div>
+        @if (d.OpenWork.Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>
+                </div>
+                <p class="empty-title">No Open Tickets Found</p>
+                <p class="empty-sub">No active support tickets are currently in the queue. Create a ticket to track support work and assignments here.</p>
+                @if (Model.WorksTickets)
+                {
+                    <a class="btn btn-accent" href="/portal/tickets/new">+ Create Ticket</a>
+                }
+            </div>
+        }
+        else
+        {
+            <div style="overflow-x:auto">
+                <table id="dashSummaryTable" style="border:0;border-radius:0;box-shadow:none">
+                    <tr>
+                        <th>Ticket #</th>
+                        <th>Client</th>
+                        <th>Subject</th>
+                        <th>Category</th>
+                        <th>Assignee</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Updated</th>
+                        <th style="text-align:right">Actions</th>
+                    </tr>
+                    @foreach (var r in d.OpenWork)
+                    {
+                        <tr data-status="@r.Status" data-search="@($"{r.Number} {r.ClientName} {r.Subject} {r.AssignedTo} {TicketService.CategoryName(r.Category)}".ToLowerInvariant())">
+                            <td><a href="@(PortalAddresses.Ticket(r.Number))"><strong>#@r.Number</strong></a></td>
+                            <td>@(string.IsNullOrWhiteSpace(r.ClientName) ? "—" : r.ClientName)</td>
+                            <td>@r.Subject</td>
+                            <td class="muted">@TicketService.CategoryName(r.Category)</td>
+                            <td>@if (string.IsNullOrWhiteSpace(r.AssignedTo)) { <span class="pill pill-warn">unassigned</span> } else { @r.AssignedTo }</td>
+                            <td><span class="pill @RemoteSupport.Platform.Pages.Portal.IndexModel.PriorityPill(r.Priority)">@r.Priority</span></td>
+                            <td><span class="pill pill-muted">@RemoteSupport.Platform.Pages.Portal.IndexModel.StatusName(r.Status)</span></td>
+                            <td class="muted">@r.UpdatedUtc.Local().ToString("MMM dd, yyyy")</td>
+                            <td style="text-align:right">
+                                <a class="btn btn-sm" href="@(PortalAddresses.Ticket(r.Number))" title="View ticket #@r.Number" aria-label="View ticket #@r.Number">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </table>
+            </div>
+            <div id="dashSummaryEmpty" class="empty-state" style="display:none">
+                <p class="empty-title">No Matching Tickets</p>
+                <p class="empty-sub">Try clearing your search text or status filter.</p>
+            </div>
+            <script>
+                function filterWorkSummary() {
+                    var q = (document.getElementById('dashSummarySearch')?.value || '').trim().toLowerCase();
+                    var st = document.getElementById('dashSummaryStatus')?.value || '';
+                    var rows = document.querySelectorAll('#dashSummaryTable tr[data-status]');
+                    var shown = 0;
+                    rows.forEach(function (tr) {
+                        var ok = (!st || tr.getAttribute('data-status') === st) && (!q || (tr.getAttribute('data-search') || '').indexOf(q) !== -1);
+                        tr.style.display = ok ? '' : 'none';
+                        if (ok) shown++;
+                    });
+                    var tbl = document.getElementById('dashSummaryTable');
+                    var empty = document.getElementById('dashSummaryEmpty');
+                    if (tbl) tbl.style.display = shown > 0 ? '' : 'none';
+                    if (empty) empty.style.display = shown === 0 ? 'flex' : 'none';
+                }
+            </script>
+        }
+    </div>
 
     <!-- ---------- appointments: the only hard commitments in the system ---------- -->
-    <div class="grid2">
+    <div class="grid2" style="margin-bottom:20px">
         <div class="card">
             <h3>Today's call outs</h3>
             @if (d.Today.Count == 0) { <p class="muted">Nothing booked for today.</p> }
@@ -109,6 +245,20 @@
                 </table>
             }
         </div>
+    </div>
+
+    <div class="grid2" style="margin-bottom:20px">
+        <!-- ---------- Latest activity (2026-10-26, HANDOVER §164): every update on every ticket, as it is posted ---------- -->
+        <a class="kb-item" href="/portal/activity" style="margin:0">
+            <div class="kb-t">🕘 Latest activity <span class="pill @(Model.ActivityNew > 0 ? "pill-warn" : "pill-muted")" data-activity-count>@(Model.ActivityNew > 0 ? RemoteSupport.Shared.ActivityWords.Count(Model.ActivityNew) + " new" : "nothing new")</span></div>
+            <div class="kb-s">Every comment, stage change, customer reply and assignment on the tickets, newest first — all of them, or only yours.</div>
+        </a>
+
+        <!-- ---------- the knowledge base (3.8.5): "an option on all user's dashboards" ---------- -->
+        <a class="kb-item" href="/portal/kb" style="margin:0">
+            <div class="kb-t">📘 Knowledge base <span class="pill pill-muted">@Model.KbCount</span></div>
+            <div class="kb-s">How things are done — in General, and for each client. Search it, write a new article, or edit one.</div>
+        </a>
     </div>
 
     <!-- ---------- what is going stale ---------- -->

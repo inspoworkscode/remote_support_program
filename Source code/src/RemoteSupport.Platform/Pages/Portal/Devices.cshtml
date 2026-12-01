@@ -2,15 +2,32 @@
 @model RemoteSupport.Platform.Pages.Portal.DevicesModel
 @{ ViewData["Title"] = "Devices"; ViewData["Section"] = "portal"; }
 <section class="portal"><div class="wrap">
-    <h1>Customer machines</h1>
-    <p class="muted">Every machine that has connected with your branded app, grouped by the customer who owns it. Linking a machine to a client files tickets raised from it under that client automatically.</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>Customer machines</h1>
+            <p class="page-head-sub">Every machine that has connected with your branded app, grouped by the customer who owns it. Linking a machine to a client files tickets raised from it under that client automatically.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="/portal/devices">Refresh</a>
+            <a class="btn btn-accent" href="/portal/downloads">Download Links</a>
+        </div>
+    </div>
     @if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert alert-ok" id="devicesMessage">@Model.Message</div> }
     @* Set by a refused Link or Confirm, and never shown until 2026-10-07 — a refusal here used to vanish. *@
     @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad" id="devicesError">@Model.Error</div> }
 
     @if (Model.TotalMachines == 0)
     {
-        <div class="card">No devices yet. Share your <a href="/portal/downloads">download link</a> with a customer to get started.</div>
+        <div class="card">
+            <div class="empty-state">
+                <div class="empty-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                </div>
+                <p class="empty-title">No Devices Connected Yet</p>
+                <p class="empty-sub">Share your branded customer download link to connect machines and start managing remote support.</p>
+                <a class="btn btn-accent" href="/portal/downloads">Get Download Link</a>
+            </div>
+        </div>
     }
     else
     {

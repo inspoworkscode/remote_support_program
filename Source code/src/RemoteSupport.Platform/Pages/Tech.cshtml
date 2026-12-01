@@ -58,15 +58,13 @@ else
                     <a href="/portal">portal</a>.
                 </div>
             }
-            else if (!Model.Available)
+            else if (!Model.InstallerAvailable)
             {
-                <div class="alert alert-warn" style="display:inline-block">The console isn't available to download yet. Please ask your administrator.</div>
+                <div class="alert alert-warn" style="display:inline-block">The technician setup installer isn't available to download yet. Please ask your administrator.</div>
             }
-            else if (Model.ExeAvailable)
+            else
             {
-                @* One .exe (2026-10-01): it sets itself up for this Windows user — the zip's unblock,
-                   unzip, run and pin, done for them. *@
-                <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician.exe">Download the technician console</a>
+                <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician-setup.exe">Download the technician installer</a>
                 <form method="post" action="/logout" class="muted" style="margin-top:10px;font-size:13px">
                     Windows 10 / 11 &middot; signed in as @Model.Name &middot;
                     <input type="hidden" name="back" value="/tech/@t.Slug"><a href="#" onclick="this.closest('form').submit();return false;">not you?</a>@Html.AntiForgeryToken()
@@ -75,42 +73,11 @@ else
                 <div class="steps card">
                     <h3>Then</h3>
                     <ol style="padding-left:18px;line-height:1.9">
-                        <li>Open the downloaded file. It sets itself up for you — no administrator needed — with a shortcut on your desktop and in the Start menu, already pointed at @t.CompanyName's account.</li>
+                        <li>Run Setup and follow the prompts. If the console asks for a company code, enter <strong>@t.Slug</strong>.</li>
                         <li>Sign in with the same email and password as above. It remembers your email next time.</li>
                     </ol>
                     <p class="muted" style="font-size:13px;margin-top:8px">
                         <strong>Updating?</strong> Close the console (right-click its icon by the clock &rarr; Exit), then download and open the new one. It replaces the old one in place.
-                    </p>
-                </div>
-            }
-            else
-            {
-                <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician.zip">Download the technician console</a>
-                <form method="post" action="/logout" class="muted" style="margin-top:10px;font-size:13px">
-                    Windows 10 / 11 &middot; signed in as @Model.Name &middot;
-                    <input type="hidden" name="back" value="/tech/@t.Slug"><a href="#" onclick="this.closest('form').submit();return false;">not you?</a>@Html.AntiForgeryToken()
-                </form>
-
-                <div class="steps card">
-                    @* The same ten seconds as the customers' page: until the apps are code-signed
-                       (roadmap stage 5), unblocking the zip is what stops Windows warning about every
-                       file inside it. *@
-                    <div style="border-left:4px solid @t.AccentColor;padding:10px 14px;margin-bottom:14px;text-align:left;background:var(--panel-hi);border-radius:6px">
-                        <div style="font-weight:800;font-size:15px">First: right-click the downloaded file &rarr; Properties &rarr; tick <em>Unblock</em> &rarr; OK</div>
-                        <p class="muted" style="margin:6px 0 0;font-size:13px">
-                            Windows marks files downloaded from the internet and warns that the publisher cannot be
-                            verified. Unblocking the zip before you unzip it clears that for everything inside.
-                        </p>
-                    </div>
-                    <h3>Then</h3>
-                    <ol style="padding-left:18px;line-height:1.9">
-                        <li>Unzip it into a folder that will stay, such as <strong>Documents\Technician Console</strong> — not inside the zip itself.</li>
-                        <li>Double-click <strong>RemoteSupport.Technician.exe</strong>. It is already pointed at @t.CompanyName's account.</li>
-                        <li>Sign in with the same email and password as above. It remembers your email next time.</li>
-                        <li>Right-click it in the taskbar &rarr; <strong>Pin to taskbar</strong>, so you never need this page again.</li>
-                    </ol>
-                    <p class="muted" style="font-size:13px;margin-top:8px">
-                        <strong>Updating?</strong> Close the console, then unzip the new download over the old folder and say yes to replacing the files.
                     </p>
                 </div>
             }

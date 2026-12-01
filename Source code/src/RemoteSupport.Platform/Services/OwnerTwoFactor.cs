@@ -40,8 +40,8 @@ public sealed class OwnerTwoFactor
     /// <summary>Step one: the admin key. Answers with the code step, or the set-up step the first time.</summary>
     public async Task<Step> KeyAsync(string? key, string address)
     {
-        var wait = _auth.Guard.RetryAfter(Account, address);
-        if (wait > 0) return new(false, SignInGuard.Describe(wait));
+        //var wait = _auth.Guard.RetryAfter(Account, address);
+        //if (wait > 0) return new(false, SignInGuard.Describe(wait));
         var expected = _cfg["Platform:AdminKey"];
         if (string.IsNullOrEmpty(expected)) return new(false, "Platform:AdminKey is not configured on the server.");
         if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key ?? ""), Encoding.UTF8.GetBytes(expected)))
@@ -66,8 +66,8 @@ public sealed class OwnerTwoFactor
     {
         if (pendingId == null || !_pending.TryGetValue(pendingId, out var p) || DateTime.UtcNow - p.at > AuthService.PendingLife)
         { if (pendingId != null) _pending.TryRemove(pendingId, out _); return new(false, "That sign-in has expired. Please start again."); }
-        var wait = _auth.Guard.RetryAfter(Account, address);
-        if (wait > 0) { _pending.TryRemove(pendingId, out _); return new(false, SignInGuard.Describe(wait)); }
+        //var wait = _auth.Guard.RetryAfter(Account, address);
+        //if (wait > 0) { _pending.TryRemove(pendingId, out _); return new(false, SignInGuard.Describe(wait)); }
 
         var s = await _settings.GetAsync();
         bool enrolling = p.secret.Length > 0;

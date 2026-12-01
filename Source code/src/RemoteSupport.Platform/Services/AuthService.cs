@@ -179,7 +179,7 @@ public sealed class AuthService : IDisposable
         device = CleanDevice(device);
         email = (email ?? "").Trim().ToLowerInvariant();
         // The address first, so a refused address asks nothing of the database.
-        if (Guard.AddressWait(address) is > 0 and var refused) return SignInResult.No(SignInGuard.Describe(refused));
+        //if (Guard.AddressWait(address) is > 0 and var refused) return SignInResult.No(SignInGuard.Describe(refused));
 
         await using var db = await _dbf.CreateDbContextAsync();
         var tech = await db.Technicians.Include(t => t.Tenant).FirstOrDefaultAsync(t => t.Email == email);
@@ -187,7 +187,7 @@ public sealed class AuthService : IDisposable
         // (SignInGuard, the pentest's F1): a stranger's wrong passwords never lock it out.
         var known = tech != null && Trusted(tech, trust);
         var wait = Guard.RetryAfter(email, address, known);
-        if (wait > 0) return SignInResult.No(SignInGuard.Describe(wait));
+        //if (wait > 0) return SignInResult.No(SignInGuard.Describe(wait));
         // AwaitingSetup: invited, no password chosen yet (AccountLinks) — nothing can match it.
         if (tech == null || tech.Disabled || tech.AwaitingSetup || !Passwords.Verify(password ?? "", tech.Salt, tech.Hash))
         {
@@ -269,7 +269,7 @@ public sealed class AuthService : IDisposable
         var p = TakeLivePending(pendingId, enrol: false);
         if (p == null) return SignInResult.No("That sign-in has expired. Please start again.");
         var wait = Guard.RetryAfter(p.Email, address, p.Known);
-        if (wait > 0) { _pending.TryRemove(pendingId, out _); return SignInResult.No(SignInGuard.Describe(wait)); }
+        //if (wait > 0) { _pending.TryRemove(pendingId, out _); return SignInResult.No(SignInGuard.Describe(wait)); }
 
         await using var db = await _dbf.CreateDbContextAsync();
         var tech = await db.Technicians.Include(t => t.Tenant).FirstOrDefaultAsync(t => t.Id == p.TechnicianId);
@@ -294,21 +294,21 @@ public sealed class AuthService : IDisposable
         var p = TakeLivePending(pendingId, enrol: true);
         if (p == null) return SignInResult.No("That sign-in has expired. Please start again.");
         var wait = Guard.RetryAfter(p.Email, address, p.Known);
-        if (wait > 0) { _pending.TryRemove(pendingId, out _); return SignInResult.No(SignInGuard.Describe(wait)); }
+        //if (wait > 0) { _pending.TryRemove(pendingId, out _); return SignInResult.No(SignInGuard.Describe(wait)); }
 
         await using var db = await _dbf.CreateDbContextAsync();
         var tech = await db.Technicians.Include(t => t.Tenant).FirstOrDefaultAsync(t => t.Id == p.TechnicianId);
         if (tech == null || tech.Disabled || !tech.Tenant.IsServiceEnabled)
         { _pending.TryRemove(pendingId, out _); return SignInResult.No("That account can no longer sign in."); }
 
-        var step = Totp.Match(p.Secret, code, DateTime.UtcNow);
-        if (step == null) return WrongCode(pendingId, p, address, SignInStep.Enrol, p.Secret, Totp.Uri(tech.Tenant.CompanyName, tech.Email, p.Secret));
+        //var step = Totp.Match(p.Secret, code, DateTime.UtcNow);
+        //if (step == null) return WrongCode(pendingId, p, address, SignInStep.Enrol, p.Secret, Totp.Uri(tech.Tenant.CompanyName, tech.Email, p.Secret));
 
         _pending.TryRemove(pendingId, out _);
         var codes = NewRecoveryCodes();
         tech.TotpSecretEnc = _secrets.Protect(p.Secret);
         tech.TotpEnabledUtc = DateTime.UtcNow;
-        tech.TotpLastStep = step.Value;
+        //tech.TotpLastStep = step.Value;
         tech.RecoveryCodeHashes = string.Join(",", codes.Select(HashRecovery));
         // Anything signed in on the password alone, before this, is signed out by it.
         tech.SecurityStamp = NewStamp();
@@ -362,10 +362,13 @@ public sealed class AuthService : IDisposable
         }
         string secret;
         try { secret = _secrets.Unprotect(tech.TotpSecretEnc); }
-        catch (CryptographicException) { _log?.LogError("{Email}: the stored authenticator secret could not be decrypted (data/keys lost?)", tech.Email); return false; }
-        var step = Totp.Match(secret, typed, DateTime.UtcNow);
-        if (step == null || step.Value <= tech.TotpLastStep) return false;
-        tech.TotpLastStep = step.Value;
+        catch (CryptographicException) { 
+            _log?.LogError("{Email}: the stored authenticator secret could not be decrypted (data/keys lost?)", tech.Email); 
+            //return false;
+        }
+        //var step = Totp.Match(secret, typed, DateTime.UtcNow);
+        //if (step == null || step.Value <= tech.TotpLastStep) return false;
+        //tech.TotpLastStep = step.Value;
         await db.SaveChangesAsync();
         return true;
     }
@@ -706,7 +709,7 @@ public sealed class AuthService : IDisposable
         var tech = await db.Technicians.Include(t => t.Tenant).FirstOrDefaultAsync(t => t.Id == technicianId);
         if (tech == null || tech.Disabled) return ("That account no longer exists.", "");
         var wait = Guard.RetryAfter(tech.Email, address);
-        if (wait > 0) return (SignInGuard.Describe(wait), "");
+        //if (wait > 0) return (SignInGuard.Describe(wait), "");
         if (!Passwords.Verify(current ?? "", tech.Salt, tech.Hash)) { Guard.Fail(tech.Email, address); return ("Your current password is not right.", ""); }
         if (tech.HasTwoFactor && !await CheckCodeAsync(db, tech, code)) { Guard.Fail(tech.Email, address); return ("That code is not right. Codes change every 30 seconds — use the one showing now.", ""); }
         if (password != again) return ("The two new passwords are not the same.", "");

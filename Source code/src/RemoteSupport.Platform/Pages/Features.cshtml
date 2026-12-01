@@ -7,14 +7,27 @@
     <div class="wrap">
         <h1>All features</h1>
         <p class="lede">Everything is in every full-version subscription — there are no add-ons and no per-computer prices.</p>
+        <div class="ux-anchor-bar">
+            <a class="ux-anchor" href="#feat-remote">Remote support</a>
+            <a class="ux-anchor" href="#feat-tickets">Job cards &amp; ticketing</a>
+            <a class="ux-anchor" href="#feat-health">Health checks</a>
+            <a class="ux-anchor" href="#feat-kb">Knowledge base</a>
+            <a class="ux-anchor" href="#feat-chat">Live chat</a>
+            <a class="ux-anchor" href="#feat-security">Security &amp; brand</a>
+        </div>
         <div class="next-links"><partial name="_SiteCta" /></div>
     </div>
 </section>
 
 <section class="section">
     <div class="wrap grid2">
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/remote-support">Remote support</a></h2>
+        <div class="card" id="feat-remote">
+            <div class="ux-bento-head">
+                <span class="stat-ico is-ok" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                </span>
+                <h2><a href="/remote-support">Remote support</a></h2>
+            </div>
             <ul class="feature-list" style="grid-template-columns:1fr">
                 <li>Request Support rings every technician</li>
                 <li>Unattended access, the customer's switch and password</li>
@@ -27,8 +40,13 @@
                 <li>Help from outside, with the customer's code</li>
             </ul>
         </div>
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/ticketing">Job cards and ticketing</a></h2>
+        <div class="card" id="feat-tickets">
+            <div class="ux-bento-head">
+                <span class="stat-ico is-blue" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                </span>
+                <h2><a href="/ticketing">Job cards and ticketing</a></h2>
+            </div>
             <ul class="feature-list" style="grid-template-columns:1fr">
                 <li>A ticket for every session, with its time</li>
                 <li>Workshop, call-out, walk-in, remote and general routes</li>
@@ -41,28 +59,58 @@
                 <li>Several people per ticket, @@mentions, office chat</li>
             </ul>
         </div>
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/health-checks">Monthly health checks</a></h2>
+        <div class="card" id="feat-health">
+            <div class="ux-bento-head">
+                <span class="stat-ico is-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.6-7 10-7 10z"/></svg>
+                </span>
+                <h2><a href="/health-checks">Monthly health checks</a></h2>
+            </div>
             <p>Disks, backups, updates, security and Windows 11 readiness for every computer, with the housekeeping done, in one report per client.</p>
         </div>
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/knowledge-base">Knowledge base</a></h2>
+        <div class="card" id="feat-kb">
+            <div class="ux-bento-head">
+                <span class="stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </span>
+                <h2><a href="/knowledge-base">Knowledge base</a></h2>
+            </div>
             <p>Written from the ticket that solved it, general or per client, with folders, pictures and every version kept.</p>
         </div>
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/website-chat">Live chat and browser support</a></h2>
+        <div class="card" id="feat-chat">
+            <div class="ux-bento-head">
+                <span class="stat-ico is-blue" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 1 1 18 0z"/></svg>
+                </span>
+                <h2><a href="/website-chat">Live chat and browser support</a></h2>
+            </div>
             <p>A chat bubble and a contact form for your website, and screen sharing in a browser for someone with nothing installed.</p>
         </div>
-        <div class="card">
-            <h2 style="margin-top:0"><a href="/security">Security</a></h2>
+        <div class="card" id="feat-security">
+            <div class="ux-bento-head">
+                <span class="stat-ico is-ok" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <h2><a href="/security">Security</a></h2>
+            </div>
             <p>End-to-end encrypted sessions, two-factor sign-in for everybody, and your data in South Africa.</p>
         </div>
         <div class="card">
-            <h2 style="margin-top:0">Your brand</h2>
+            <div class="ux-bento-head">
+                <span class="stat-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <h2>Your brand</h2>
+            </div>
             <p>Your logo, colours and name on the customer's app, prompts, download page, installer, emails and your technicians' console — changed once in the portal, everywhere.</p>
         </div>
         <div class="card">
-            <h2 style="margin-top:0">Your team</h2>
+            <div class="ux-bento-head">
+                <span class="stat-ico is-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+                <h2>Your team</h2>
+            </div>
             <p>Owner, supervisor, technician and office administrator — tick what each person needs. Light or dark, each person's own; the portal works on a phone.</p>
         </div>
     </div>

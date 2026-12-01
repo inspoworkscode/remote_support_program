@@ -49,56 +49,54 @@ public sealed class Theme
     public ThemeMode Mode { get; init; } = ThemeMode.Light;
     public bool IsDark => Mode == ThemeMode.Dark;
 
-    // ---- tenant colours ----
-    public Color Primary { get; init; } = Color.FromArgb(0x1F, 0x4E, 0x79);
-    public Color Accent { get; init; } = Color.FromArgb(0x2E, 0x9B, 0xFF);
+    // ---- tenant colours (ModaOps defaults) ----
+    public Color Primary { get; init; } = Color.FromArgb(0x03, 0x16, 0x0E);
+    public Color Accent { get; init; } = Color.FromArgb(0x72, 0xC0, 0x52);
 
-    // ---- shared palette (phase 9) ----
-    // Peach/Mist/Ice are the window grounds. On dark they stop being warm pastels and become the
-    // three steps of the navy ground, which is why the names outlive the colours.
-    public Color Peach { get; init; } = Color.FromArgb(0xFF, 0xF7, 0xED);
-    public Color Mist { get; init; } = Color.FromArgb(0xEE, 0xF2, 0xFF);
-    public Color Ice { get; init; } = Color.FromArgb(0xEC, 0xFE, 0xFF);
-    public Color Ink { get; init; } = Color.FromArgb(0x18, 0x22, 0x35);
+    // ---- shared palette (ModaOps clean slate light / neutral zinc dark) ----
+    public Color Peach { get; init; } = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public Color Mist { get; init; } = Color.FromArgb(0xF1, 0xF5, 0xF9);
+    public Color Ice { get; init; } = Color.FromArgb(0xFF, 0xFF, 0xFF);
+    public Color Ink { get; init; } = Color.FromArgb(0x0F, 0x17, 0x2A);
     public Color Muted { get; init; } = Color.FromArgb(0x64, 0x74, 0x8B);
     public Color CardBg { get; init; } = Color.White;
-    public Color CardBorder { get; init; } = Color.FromArgb(0xE6, 0xEA, 0xF4);
-    public Color FieldBorder { get; init; } = Color.FromArgb(0xDB, 0xE4, 0xF0);
+    public Color CardBorder { get; init; } = Color.FromArgb(0xE2, 0xE8, 0xF0);
+    public Color FieldBorder { get; init; } = Color.FromArgb(0xCB, 0xD5, 0xE1);
 
     /// <summary>Anything that was a flat white panel: text boxes, chat logs, list views, cards.</summary>
     public Color Surface { get; init; } = Color.White;
     /// <summary>A raised or selected row — list-view headers, the selected item, the call blink.</summary>
-    public Color SurfaceAlt { get; init; } = Color.FromArgb(0xEE, 0xF2, 0xFF);
+    public Color SurfaceAlt { get; init; } = Color.FromArgb(0xF0, 0xFD, 0xF4);
     /// <summary>Text on <see cref="SurfaceAlt"/>.</summary>
-    public Color SurfaceAltText { get; init; } = Color.FromArgb(0x37, 0x30, 0xA3);
+    public Color SurfaceAltText { get; init; } = Color.FromArgb(0x16, 0x65, 0x34);
     /// <summary>Body text inside a dark console panel (script output, the chat popup).</summary>
     public Color ConsoleText { get; init; } = Color.Gainsboro;
     /// <summary>A neutral button's two gradient stops, and a disabled one's fill.</summary>
-    public Color NeutralBg { get; init; } = Color.FromArgb(0xF1, 0xF5, 0xF9);
-    public Color NeutralBgAlt { get; init; } = Color.FromArgb(0xE8, 0xEE, 0xF6);
-    public Color DisabledBg { get; init; } = Color.FromArgb(0xE5, 0xE7, 0xEB);
+    public Color NeutralBg { get; init; } = Color.FromArgb(0xF8, 0xFA, 0xFC);
+    public Color NeutralBgAlt { get; init; } = Color.FromArgb(0xF1, 0xF5, 0xF9);
+    public Color DisabledBg { get; init; } = Color.FromArgb(0xE2, 0xE8, 0xF0);
     /// <summary>The blink an unanswered call gives the calls list.</summary>
-    public Color AlertFlash { get; init; } = Color.FromArgb(0xFF, 0xF4, 0xDC);
+    public Color AlertFlash { get; init; } = Color.FromArgb(0xFE, 0xF3, 0xC7);
 
-    public Color Grape { get; init; } = Color.FromArgb(0x7C, 0x3A, 0xED);
-    public Color Blue { get; init; } = Color.FromArgb(0x60, 0xA5, 0xFA);
-    public Color Green { get; init; } = Color.FromArgb(0x34, 0xD3, 0x99);
+    public Color Grape { get; init; } = Color.FromArgb(0x2C, 0x7A, 0x22);
+    public Color Blue { get; init; } = Color.FromArgb(0x3B, 0x82, 0xF6);
+    public Color Green { get; init; } = Color.FromArgb(0x10, 0xB9, 0x81);
     public Color Pink { get; init; } = Color.FromArgb(0xFB, 0x71, 0x85);
-    public Color Purple { get; init; } = Color.FromArgb(0xA7, 0x8B, 0xFA);
+    public Color Purple { get; init; } = Color.FromArgb(0x2C, 0x7A, 0x22);
     public Color Orange { get; init; } = Color.FromArgb(0xFB, 0x92, 0x3C);
 
-    public Color OkText { get; init; } = Color.FromArgb(0x16, 0x65, 0x34);
-    public Color OkBg { get; init; } = Color.FromArgb(0xDC, 0xFC, 0xE7);
-    public Color WarnText { get; init; } = Color.FromArgb(0x92, 0x40, 0x0E);
-    public Color WarnBg { get; init; } = Color.FromArgb(0xFE, 0xF3, 0xC7);
-    public Color BadText { get; init; } = Color.FromArgb(0x99, 0x1B, 0x1B);
-    public Color BadBg { get; init; } = Color.FromArgb(0xFE, 0xE2, 0xE2);
-    public Color Slate { get; init; } = Color.FromArgb(0x0F, 0x17, 0x2A);
+    public Color OkText { get; init; } = Color.FromArgb(0x04, 0x78, 0x57);
+    public Color OkBg { get; init; } = Color.FromArgb(0xEC, 0xFD, 0xF5);
+    public Color WarnText { get; init; } = Color.FromArgb(0xB4, 0x53, 0x09);
+    public Color WarnBg { get; init; } = Color.FromArgb(0xFF, 0xFB, 0xEB);
+    public Color BadText { get; init; } = Color.FromArgb(0xB9, 0x1C, 0x1C);
+    public Color BadBg { get; init; } = Color.FromArgb(0xFF, 0xF1, 0xF2);
+    public Color Slate { get; init; } = Color.FromArgb(0x09, 0x09, 0x0B);
 
-    // ---- radii (scaled down from the web so they read correctly at desktop sizes) ----
-    public int RadiusCard { get; } = 16;
-    public int RadiusButton { get; } = 12;
-    public int RadiusInput { get; } = 10;
+    // ---- radii (ModaOps crisp rounded-xl / rounded-lg geometry) ----
+    public int RadiusCard { get; } = 12;
+    public int RadiusButton { get; } = 8;
+    public int RadiusInput { get; } = 8;
 
     // ---- type ----
     public Font H1 { get; } = new("Segoe UI", 19f, FontStyle.Bold);
@@ -125,20 +123,11 @@ public sealed class Theme
     /// </summary>
     public static Theme FromBranding(Branding b, AppSurface surface)
     {
-        var primary = Parse(b.PrimaryColor, Color.FromArgb(0x1F, 0x4E, 0x79));
-        var accent = Parse(b.AccentColor, Color.FromArgb(0x2E, 0x9B, 0xFF));
+        var primary = Parse(b.PrimaryColor, Color.FromArgb(0x03, 0x16, 0x0E));
+        var accent = Parse(b.AccentColor, Color.FromArgb(0x72, 0xC0, 0x52));
         return ModeFor(b, surface) == ThemeMode.Light ? Light(primary, accent) : Dark(primary, accent);
     }
 
-    /// <summary>
-    /// The light palette for one tenant. Its signature — the words on an outlined button, a link, a
-    /// list heading, the ring round the field being typed in — is the tenant's OWN accent, deepened
-    /// only as far as it must be to read on white, exactly as the portal does it.
-    ///
-    /// It used to be our purple (#7C3AED) whatever the tenant, which is how a console whose filled
-    /// buttons were Anywhere IT's blue had purple outlines and purple focus rings beside them —
-    /// part of what Clint saw as "no colour conformity" (2026-10-06).
-    /// </summary>
     private static Theme Light(Color primary, Color accent)
     {
         var signature = Readable(accent, Color.White);
@@ -149,28 +138,15 @@ public sealed class Theme
             Accent = accent,
             Grape = signature,
             Purple = signature,
-            SurfaceAltText = Readable(accent, Color.FromArgb(0xEE, 0xF2, 0xFF))
+            SurfaceAltText = Readable(accent, Color.FromArgb(0xF0, 0xFD, 0xF4))
         };
     }
 
-    /// <summary>The navy ground every dark palette sits on. Also what the portal previews against.</summary>
-    public static readonly Color DarkGround = Color.FromArgb(0x0B, 0x10, 0x16);
+    /// <summary>The clean neutral zinc dark ground (no blue cast). Also what the portal previews against.</summary>
+    public static readonly Color DarkGround = Color.FromArgb(0x09, 0x09, 0x0B);
 
-    /// <summary>
-    /// The dark palette for one tenant. The signature colour is the tenant's OWN accent, lifted
-    /// only as far as it must be to stay readable on the navy ground — a reseller's apps never
-    /// carry our colours, and a tenant who picks a deep blue gets a deep blue here.
-    ///
-    /// Primary and Accent themselves are passed through untouched. They are the tenant's brand and
-    /// we do not get to repaint them; where one is too dark to read on this ground, the portal
-    /// warns them at the moment they choose it rather than us quietly substituting something else.
-    /// </summary>
     private static Theme Dark(Color primary, Color accent)
     {
-        // One brand colour cannot do both jobs on a dark ground: readable as TEXT means lifted,
-        // and lifted means white button text on the same colour fails. So the signature used for
-        // headings, links and list headers is the lifted one, while fills keep the tenant's own
-        // accent and let On() pick the text colour that sits on it.
         var signature = Readable(accent, DarkGround);
 
         return new Theme
@@ -179,38 +155,36 @@ public sealed class Theme
             Primary = primary,
             Accent = accent,
 
-            // the three window grounds, darkest first
-            Peach = Color.FromArgb(0x0B, 0x10, 0x16),
-            Mist = Color.FromArgb(0x0E, 0x14, 0x1C),
-            Ice = Color.FromArgb(0x12, 0x1A, 0x23),
+            // clean neutral zinc dark grounds (no blue cast)
+            Peach = Color.FromArgb(0x09, 0x09, 0x0B),
+            Mist = Color.FromArgb(0x11, 0x11, 0x14),
+            Ice = Color.FromArgb(0x14, 0x14, 0x17),
 
-            Ink = Color.FromArgb(0xEE, 0xF3, 0xF8),
-            Muted = Color.FromArgb(0x93, 0xA4, 0xB6),
+            Ink = Color.FromArgb(0xFA, 0xFA, 0xFA),
+            Muted = Color.FromArgb(0xA1, 0xA1, 0xAA),
 
-            CardBg = Color.FromArgb(0x12, 0x1A, 0x23),
-            CardBorder = Color.FromArgb(0x25, 0x31, 0x3F),
-            FieldBorder = Color.FromArgb(0x2C, 0x39, 0x49),
+            CardBg = Color.FromArgb(0x14, 0x14, 0x17),
+            CardBorder = Color.FromArgb(0x27, 0x27, 0x2A),
+            FieldBorder = Color.FromArgb(0x3F, 0x3F, 0x46),
 
-            Surface = Color.FromArgb(0x12, 0x1A, 0x23),
-            SurfaceAlt = Color.FromArgb(0x1B, 0x26, 0x33),
+            Surface = Color.FromArgb(0x14, 0x14, 0x17),
+            SurfaceAlt = Color.FromArgb(0x1E, 0x1E, 0x24),
             SurfaceAltText = signature,
             ConsoleText = Color.Gainsboro,
-            NeutralBg = Color.FromArgb(0x1B, 0x26, 0x33),
-            NeutralBgAlt = Color.FromArgb(0x16, 0x20, 0x2B),
-            DisabledBg = Color.FromArgb(0x1A, 0x22, 0x2C),
+            NeutralBg = Color.FromArgb(0x1E, 0x1E, 0x24),
+            NeutralBgAlt = Color.FromArgb(0x18, 0x18, 0x1B),
+            DisabledBg = Color.FromArgb(0x18, 0x18, 0x1B),
             AlertFlash = Color.FromArgb(0x3A, 0x2E, 0x14),
 
             Grape = signature,
             Blue = Readable(Color.FromArgb(0x60, 0xA5, 0xFA), DarkGround),
             Purple = signature,
 
-            // Status text lightens; the washes behind it become tinted glass rather than pastel.
-            OkText = Color.FromArgb(0x6E, 0xE7, 0xB7), OkBg = Color.FromArgb(0x10, 0x33, 0x2A),
-            WarnText = Color.FromArgb(0xFC, 0xD3, 0x4D), WarnBg = Color.FromArgb(0x3A, 0x2E, 0x14),
-            BadText = Color.FromArgb(0xFC, 0xA5, 0xA5), BadBg = Color.FromArgb(0x3A, 0x1A, 0x1A),
+            OkText = Color.FromArgb(0x6E, 0xE7, 0xB7), OkBg = Color.FromArgb(0x06, 0x4E, 0x3B),
+            WarnText = Color.FromArgb(0xFC, 0xD3, 0x4D), WarnBg = Color.FromArgb(0x45, 0x1A, 0x03),
+            BadText = Color.FromArgb(0xFC, 0xA5, 0xA5), BadBg = Color.FromArgb(0x45, 0x0A, 0x0A),
 
-            // Already near-black; nudged so a console panel still reads as inset, not as the wall.
-            Slate = Color.FromArgb(0x07, 0x0B, 0x10)
+            Slate = Color.FromArgb(0x07, 0x07, 0x09)
         };
     }
 

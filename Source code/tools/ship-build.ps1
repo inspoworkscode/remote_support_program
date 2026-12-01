@@ -65,7 +65,8 @@ $payloadDir = Join-Path $root 'src\RemoteSupport.Platform\bin\Release\net10.0\pa
 $brand = Join-Path $root 'branding'
 # Stamped like build.ps1's (2026-10-16): the moment of this ship, in UTC. Pack-ClientExe reads it back off the host.
 . (Join-Path $PSScriptRoot 'BuildVersion.ps1')
-$versionArgs = VersionArgs (New-BuildVersion)
+$buildVersion = New-BuildVersion
+$versionArgs = VersionArgs $buildVersion
 
 function Publish($proj, $out, [string[]]$extra = @()) {
     Write-Host "   $proj" -ForegroundColor DarkGray
@@ -190,6 +191,12 @@ if (-not $SkipTechnician) {
     $consoleDefaults = Join-Path $stage 'console-defaults.json'
     [System.IO.File]::WriteAllText($consoleDefaults, (@{ server = $consoleServer } | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
     Publish 'src\RemoteSupport.Technician\RemoteSupport.Technician.csproj' $techOut @("-p:ConsoleDefaults=$consoleDefaults")
+
+    $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+    if (-not (Test-Path $iscc)) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
+    if (-not (Test-Path $iscc)) { throw 'Inno Setup 6 is required to build the technician setup installer.' }
+    & $iscc "/DAppVersion=$buildVersion" "/DTechPayloadDir=$techOut" (Join-Path $root 'installers\technician.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Technician setup installer compilation failed.' }
 }
 Write-Host '   Published.' -ForegroundColor Green
 
@@ -232,6 +239,7 @@ if (-not $SkipTechnician) {
     Copy-Item (Join-Path $brand '*') $tb -Recurse -Force
     # Tells the platform this console can set itself up, so /tech/<slug> offers the .exe, not the zip.
     [System.IO.File]::WriteAllText((Join-Path $techPayload 'console-exe.ready'), "Published $(Get-Date -Format 'yyyy-MM-dd HH:mm') for $consoleServer")
+    Copy-Item (Join-Path $root 'dist\installers\TheRemoteSupportProgram-Technician-Setup.exe') $techPayload -Force
     $tfi = Get-Item (Join-Path $techPayload 'RemoteSupport.Technician.exe')
     Write-Host ("   {0,-28} {1}  (the portal's console download, as <company>-console.exe)" -f $tfi.Name, $tfi.LastWriteTime) -ForegroundColor Green
 }

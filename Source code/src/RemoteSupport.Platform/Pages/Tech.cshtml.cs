@@ -30,9 +30,7 @@ public sealed class TechModel : PageModel
 
     public Tenant? Tenant { get; private set; }
     public bool HasLogo => Tenant != null && !string.IsNullOrEmpty(Tenant.LogoFile);
-    public bool Available => _payloads.TechnicianAvailable;
-    /// <summary>The console as one .exe (2026-10-01); the zip only while the payload is an older console.</summary>
-    public bool ExeAvailable => _payloads.TechnicianExeAvailable;
+    public bool InstallerAvailable => _payloads.TechnicianInstallerAvailable;
 
     [BindProperty] public string Email { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";

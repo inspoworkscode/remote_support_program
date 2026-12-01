@@ -46,6 +46,10 @@ public sealed class PayloadService
     public string TechnicianExePath => Path.Combine(_techDir, "RemoteSupport.Technician.exe");
     public bool TechnicianExeAvailable => File.Exists(Path.Combine(_techDir, ConsoleMarker)) && File.Exists(TechnicianExePath);
 
+    public const string TechnicianInstallerFile = "TheRemoteSupportProgram-Technician-Setup.exe";
+    public string TechnicianInstallerPath => Path.Combine(_techDir, TechnicianInstallerFile);
+    public bool TechnicianInstallerAvailable => File.Exists(TechnicianInstallerPath);
+
     /// <summary>
     /// Whether the client payload carries the installer scripts as well as the executables. A payload
     /// staged by a build.ps1 older than 2026-09-11 has only the three exes, so the download can offer

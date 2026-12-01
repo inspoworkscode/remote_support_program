@@ -5,22 +5,27 @@
     ViewData["Keywords"] = "job card software, job card app, online job card, workshop job card, ticketing system, repair shop software, call-out job cards, South Africa";
 }
 <section class="page-head">
-    <div class="wrap">
-        <h1>Job cards and ticketing</h1>
-        <p class="lede">A job card for every job: workshop repairs, call-outs, walk-ins and remote sessions, each following a route made
-            for that kind of work — booked in, done, invoiced. Every remote session opens its own job card with the time spent, and
-            every finished job lands in the office's billing queue. For IT companies, repair shops, call-out businesses and anyone
-            else who works on other people's things.</p>
-        <div class="next-links"><partial name="_SiteCta" /></div>
-    </div>
-</section>
-
-<section class="section" style="padding-bottom:0">
-    <div class="wrap">
-        <figure class="shot-figure shot-wide">
+    <div class="wrap ux-hero-split">
+        <div>
+            <h1>Job cards and ticketing</h1>
+            <p class="lede">A job card for every job: workshop repairs, call-outs, walk-ins and remote sessions, each following a route made
+                for that kind of work — booked in, done, invoiced. Every remote session opens its own job card with the time spent, and
+                every finished job lands in the office's billing queue. For IT companies, repair shops, call-out businesses and anyone
+                else who works on other people's things.</p>
+            <div class="ux-chips">
+                <span class="ux-chip">Step-by-step job routes</span>
+                <span class="ux-chip">Session time auto-logged</span>
+                <span class="ux-chip">Quotes &amp; supplier requests</span>
+                <span class="ux-chip">Office billing queue</span>
+            </div>
+            <div class="next-links"><partial name="_SiteCta" /></div>
+        </div>
+        <figure class="ux-frame" style="margin:0">
+            <div class="ux-frame-bar">
+                <span class="ux-frame-dots"><i></i><i></i><i></i></span>
+                <span>Job Card #101 · Workshop Timeline</span>
+            </div>
             <partial name="_Shot" model="SitePages.Shots.Tickets" />
-            <figcaption>A workshop job in the console: its story step by step, with only the next steps as buttons. The same ticket is in the
-                web portal for the office.</figcaption>
         </figure>
     </div>
 </section>
@@ -28,6 +33,25 @@
 <section class="section">
     <div class="wrap">
         <h2>A route for every kind of job</h2>
+        <p class="muted">Pick a job type to preview how each ticket moves from intake to invoice — with the option to step back if needed.</p>
+        <div class="ux-tabs" id="routeTabs" role="tablist" aria-label="Job types">
+            <button type="button" class="ux-tab on" data-route="workshop" onclick="showRoute('workshop')">Workshop repair</button>
+            <button type="button" class="ux-tab" data-route="callout" onclick="showRoute('callout')">Call-out</button>
+            <button type="button" class="ux-tab" data-route="remote" onclick="showRoute('remote')">Remote support</button>
+            <button type="button" class="ux-tab" data-route="walkin" onclick="showRoute('walkin')">Walk-in</button>
+            <button type="button" class="ux-tab" data-route="recurring" onclick="showRoute('recurring')">Recurring task</button>
+        </div>
+        <div class="ux-route" id="routeBox">
+            <div class="ux-route-chain" id="routeChain">
+                <span class="ux-route-node">Booked in (3 photos)</span><span class="ux-route-arrow">&rarr;</span>
+                <span class="ux-route-node">Inspected</span><span class="ux-route-arrow">&rarr;</span>
+                <span class="ux-route-node">Repairable / Quote</span><span class="ux-route-arrow">&rarr;</span>
+                <span class="ux-route-node">Work done</span><span class="ux-route-arrow">&rarr;</span>
+                <span class="ux-route-node">Photos out &amp; Billing queue</span>
+            </div>
+            <p class="muted" id="routeDesc" style="margin:0">Workshop jobs keep intake condition photos, supplier parts quotes and a clear damage report if unrepairable.</p>
+        </div>
+
         <div class="facts" style="margin-top:18px">
             <div class="card fact"><h3>Workshop</h3><p>Booked in with three photos, inspection findings, repairable or not, quote, the work done written into the job, collection or delivery with photos out. A damage report when it cannot be repaired.</p></div>
             <div class="card fact"><h3>Call-out</h3><p>Booked, rescheduled when it has to be, the work and time recorded on site, paid there by cash or card machine — or brought back to the workshop on the same ticket.</p></div>
@@ -41,13 +65,13 @@
 
 <section class="section alt">
     <div class="wrap grid2">
-        <div>
-            <h2>Quotes to your suppliers</h2>
+        <div class="card">
+            <h2 style="margin-top:0">Quotes to your suppliers</h2>
             <p>List the parts — with photos and serial numbers if you like — tick the suppliers, and a quote request goes out asking price,
                 stock and delivery, signed with your own signature. One supplier goes in To; several go in Bcc, so nobody sees the others.</p>
         </div>
-        <div>
-            <h2>The office knows what to invoice</h2>
+        <div class="card">
+            <h2 style="margin-top:0">The office knows what to invoice</h2>
             <p>A finished job moves to the billing queue, and the office administrators are told at once. Nothing is closed until it has been
                 invoiced or marked as not to be — so nothing is forgotten.</p>
         </div>
@@ -76,3 +100,35 @@
         <div class="next-links"><a class="btn" href="/knowledge-base">The knowledge base</a> <a class="btn" href="/health-checks">Monthly health checks</a></div>
     </div>
 </section>
+<script>
+var ROUTES = {
+  workshop: {
+    steps: ['Booked in (3 photos)', 'Inspected', 'Repairable / Quote', 'Work done', 'Photos out & Billing queue'],
+    desc: 'Workshop jobs keep intake condition photos, supplier parts quotes and a clear damage report if unrepairable.'
+  },
+  callout: {
+    steps: ['Booked slot', 'On-site work & time', 'Paid on site or Workshop handoff', 'Billing queue'],
+    desc: 'Scheduled call-outs track travel, on-site payment (cash/card) or move cleanly back to the bench on the same ticket.'
+  },
+  remote: {
+    steps: ['Customer Request / Call', 'Session connected', 'Time & notes recorded', 'Resolved / Invoiced'],
+    desc: 'Every remote support session opens its own job card automatically with duration and recordings attached.'
+  },
+  walkin: {
+    steps: ['Counter intake', 'Quick fix / Bench transfer', 'Collected & Paid', 'Closed'],
+    desc: 'Over-the-counter fixes finish on the spot or escalate into a full tracked workshop repair for the same client.'
+  },
+  recurring: {
+    steps: ['Schedule defined', 'Auto-opens ticket on due day', 'Checklist completed', 'Closed / Billed'],
+    desc: 'Daily, weekly or monthly maintenance opens automatically with the assigned technician ready.'
+  }
+};
+function showRoute(k) {
+  var r = ROUTES[k] || ROUTES.workshop;
+  document.querySelectorAll('#routeTabs .ux-tab').forEach(function (b) { b.classList.toggle('on', b.dataset.route === k); });
+  document.getElementById('routeChain').innerHTML = r.steps.map(function (s) {
+    return '<span class="ux-route-node">' + s + '</span>';
+  }).join('<span class="ux-route-arrow">&rarr;</span>');
+  document.getElementById('routeDesc').textContent = r.desc;
+}
+</script>

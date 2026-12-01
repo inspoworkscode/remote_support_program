@@ -15,7 +15,7 @@ public static class SiteChat
 {
     public const string Name = "The Remote Support Program";
     /// <summary>The public site's own filled colour (site.css <c>--fill</c>), which carries white text.</summary>
-    public const string Fill = "#6d28d9";
+    public const string Fill = "#8726f0";
 
     /// <summary>Whose chat our site shows; null when unset (no bubble).</summary>
     public static string? Slug(IConfiguration cfg) => cfg["Platform:SiteChatSlug"] is { Length: > 0 } s ? s.Trim() : null;

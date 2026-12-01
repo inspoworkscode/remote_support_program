@@ -56,8 +56,8 @@ internal static class SiteShots
         var brand = Branding.Load();
         brand.CompanyName = Company;
         brand.ProductName = Company + " Support";
-        brand.PrimaryColor = "#2e1065";
-        brand.AccentColor = "#7c3aed";
+        brand.PrimaryColor = "#8726f0";
+        brand.AccentColor = "#8726f0";
         brand.SupportPhone = "021 555 0100";
         brand.SupportEmail = "help@coastline-it.example";
         brand.ServerUrl = "http://127.0.0.1:59999";   // nothing listens: these windows look, they do not talk
@@ -312,7 +312,7 @@ internal static class SiteShots
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-            using (var fill = new LinearGradientBrush(new Rectangle(8, 8, 240, 240), Color.FromArgb(0x8b, 0x5c, 0xf6), Color.FromArgb(0x4c, 0x1d, 0x95), 45f))
+            using (var fill = new LinearGradientBrush(new Rectangle(8, 8, 240, 240), Color.FromArgb(0x87, 0x26, 0xf0), Color.FromArgb(0x62, 0x14, 0xbd), 45f))
                 g.FillEllipse(fill, 8, 8, 240, 240);
             using var pen = new Pen(Color.White, 20) { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawBezier(pen, 52, 150, 92, 96, 120, 96, 136, 140);
@@ -342,7 +342,7 @@ internal static class SiteShots
         using var iconFont = new Font("Segoe UI", 11f);
         DesktopIcon(g, 24, 20, Color.FromArgb(0xe8, 0xee, 0xf6), "Recycle Bin", iconFont, glyph: "♻");
         DesktopIcon(g, 24, 160, Color.FromArgb(0xf5, 0xc4, 0x51), "Client files", iconFont, glyph: "");
-        DesktopIcon(g, 24, 300, Color.FromArgb(0x7c, 0x3a, 0xed), brand.CompanyName + " Support", iconFont, glyph: "", logo: brand.LogoPath);
+        DesktopIcon(g, 24, 300, Color.FromArgb(0x87, 0x26, 0xf0), brand.CompanyName + " Support", iconFont, glyph: "", logo: brand.LogoPath);
 
         // The mail program's window.
         var win = new Rectangle(250, 110, 1250, 760);
@@ -416,7 +416,7 @@ internal static class SiteShots
         // Taskbar.
         using (var bar = new SolidBrush(Color.FromArgb(235, 0xee, 0xf1, 0xf6))) g.FillRectangle(bar, 0, h - 56, w, 56);
         int cx = w / 2 - 3 * 52;
-        Color[] apps = { Color.FromArgb(0x00, 0x78, 0xd4), Color.FromArgb(0xf5, 0xc4, 0x51), Color.FromArgb(0x10, 0x9e, 0x8a), Color.FromArgb(0x0f, 0x6c, 0xbd), Color.FromArgb(0x21, 0x73, 0x46), Color.FromArgb(0x7c, 0x3a, 0xed) };
+        Color[] apps = { Color.FromArgb(0x00, 0x78, 0xd4), Color.FromArgb(0xf5, 0xc4, 0x51), Color.FromArgb(0x10, 0x9e, 0x8a), Color.FromArgb(0x0f, 0x6c, 0xbd), Color.FromArgb(0x21, 0x73, 0x46), Color.FromArgb(0x87, 0x26, 0xf0) };
         for (int i = 0; i < apps.Length; i++)
         {
             var r = new Rectangle(cx + i * 52 + 8, h - 46, 36, 36);
@@ -438,7 +438,7 @@ internal static class SiteShots
         if (withBanner)
         {
             var b = new Rectangle(w / 2 - 300, 0, 600, 44);
-            FillRoundBottom(g, b, 14, Color.FromArgb(0x6d, 0x28, 0xd9));
+            FillRoundBottom(g, b, 14, Color.FromArgb(0x87, 0x26, 0xf0));
             using var bf = new Font("Segoe UI Semibold", 11f);
             var words = $"●  {Tech} from {brand.CompanyName} is connected";
             var size = g.MeasureString(words, bf);
@@ -517,7 +517,16 @@ internal static class SiteShots
             f.Location = new Point(0, 0);
             f.Show();
             Settle();
-            if (size is { } s) { f.WindowState = FormWindowState.Normal; f.ClientSize = s; f.Location = new Point(0, 0); Settle(); }
+            var bounds = Screen.FromControl(f).Bounds;
+            if (size is { } s)
+            {
+                var w = Math.Min(s.Width, Math.Max(800, bounds.Width - 28));
+                var h = Math.Min(s.Height, Math.Max(600, bounds.Height - 75));
+                f.WindowState = FormWindowState.Normal;
+                f.ClientSize = new Size(w, h);
+                f.Location = new Point(0, 0);
+                Settle();
+            }
             prepare?.Invoke(f);
             Settle(); Settle();
             // The pointer out of the way: over a window it raises a tooltip, and the tooltip is in the picture.
@@ -552,15 +561,37 @@ internal static class SiteShots
         }
     }
 
-    /// <summary>The window's client area as it is on the screen — so the window must be on top and wholly on the screen.</summary>
+    /// <summary>The window's client area — prefers screen capture, falling back to PrintWindow when desktop BitBlt is unavailable.</summary>
     private static Bitmap Capture(Form f)
     {
         var cr = f.RectangleToScreen(f.ClientRectangle);
         var screen = Screen.FromControl(f).Bounds;
-        if (!screen.Contains(cr)) throw new InvalidOperationException($"the window ({cr}) does not fit on the screen ({screen}) — make it smaller");
-        var bmp = new Bitmap(cr.Width, cr.Height, PixelFormat.Format24bppRgb);
-        using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(cr.Location, Point.Empty, cr.Size);
-        return bmp;
+        if (screen.Contains(cr))
+        {
+            try
+            {
+                var bmp = new Bitmap(cr.Width, cr.Height, PixelFormat.Format24bppRgb);
+                using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(cr.Location, Point.Empty, cr.Size);
+                return bmp;
+            }
+            catch { /* fall through to PrintWindow */ }
+        }
+        var wr = f.Bounds;
+        using var full = new Bitmap(wr.Width, wr.Height, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(full))
+        {
+            var hdc = g.GetHdc();
+            try { PrintWindow(f.Handle, hdc, 2 /* PW_RENDERFULLCONTENT */); }
+            finally { g.ReleaseHdc(hdc); }
+        }
+        var crop = new Rectangle(Math.Max(0, cr.X - wr.X), Math.Max(0, cr.Y - wr.Y), cr.Width, cr.Height);
+        if (crop.Right > full.Width || crop.Bottom > full.Height)
+        {
+            var fallback = new Bitmap(f.Width, f.Height, PixelFormat.Format24bppRgb);
+            f.DrawToBitmap(fallback, new Rectangle(Point.Empty, f.Size));
+            return fallback;
+        }
+        return full.Clone(crop, PixelFormat.Format24bppRgb);
     }
 
     private static void OnTop(Form f)
@@ -618,4 +649,5 @@ internal static class SiteShots
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, int flags);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
 }

@@ -128,8 +128,8 @@ public class RoundButton : Button
         bool outlined = false;
         switch (Style)
         {
-            case BtnStyle.Accent: a = _t.Accent; b = Theme.Lighten(_t.Accent, .18); fg = Theme.On(_t.Accent); break;
-            case BtnStyle.Success: a = _t.Green; b = Color.FromArgb(0x10, 0xB9, 0x81); fg = Color.FromArgb(0x04, 0x35, 0x2A); break;
+            case BtnStyle.Accent: a = _t.Accent; b = Theme.Lighten(_t.Accent, .06); fg = Theme.On(_t.Accent); break;
+            case BtnStyle.Success: a = _t.Green; b = Color.FromArgb(0x05, 0x96, 0x69); fg = Color.White; break;
             case BtnStyle.Danger: a = outline; b = outline; fg = _t.BadText; border = Color.FromArgb(140, _t.BadText); outlined = true; break;
             default: a = outline; b = outline; fg = _t.Grape; border = Color.FromArgb(90, _t.Grape); outlined = true; break;
         }
@@ -177,7 +177,9 @@ public class Pill : Label
         if (r.Width <= 0 || r.Height <= 0) return;
         using var path = Theme.RoundedPath(r, r.Height / 2);
         using var fill = new SolidBrush(_bg);
+        using var border = new Pen(Color.FromArgb(75, _fg), 1f);
         e.Graphics.FillPath(fill, path);
+        e.Graphics.DrawPath(border, path);
         TextRenderer.DrawText(e.Graphics, Text, Font, r, _fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 }

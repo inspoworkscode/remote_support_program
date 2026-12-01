@@ -10,7 +10,6 @@ public sealed class DownloadsModel : PortalPage
     public DownloadsModel(TenantService t, PayloadService p, IConfiguration cfg) : base(t) { _payloads = p; _cfg = cfg; }
     public string PublicUrl => (_cfg["Platform:PublicUrl"] ?? "").TrimEnd('/');
     public bool ClientReady => Tenant.IsServiceEnabled && _payloads.ClientAvailable;
-    public bool TechReady => _payloads.TechnicianAvailable;
-    public bool TechExeReady => _payloads.TechnicianExeAvailable;
+    public bool TechInstallerReady => _payloads.TechnicianInstallerAvailable;
     public async Task<IActionResult> OnGetAsync() => await LoadAsync() ? Page() : Redirect("/login");
 }

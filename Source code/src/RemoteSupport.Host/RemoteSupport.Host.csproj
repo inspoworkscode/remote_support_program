@@ -11,8 +11,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\RemoteSupport.Shared\RemoteSupport.Shared.csproj" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\RemoteSupport.UI\RemoteSupport.UI.csproj" />
     <ProjectReference Include="..\RemoteSupport.Media\RemoteSupport.Media.csproj" />
   </ItemGroup>

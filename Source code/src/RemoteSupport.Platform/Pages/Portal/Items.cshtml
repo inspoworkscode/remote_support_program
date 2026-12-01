@@ -2,70 +2,121 @@
 @model RemoteSupport.Platform.Pages.Portal.ItemsModel
 @{ ViewData["Title"] = "Items"; ViewData["Section"] = "portal"; }
 <section class="portal"><div class="wrap">
-    <h1>Items <span class="pill pill-muted">@Model.Items.Count</span></h1>
-    <p class="muted">Everything your company quotes for, shared by everyone. Add items here or while quoting; this is also where the list is kept tidy.
-        Two items with the same words in a different order are never added twice. When two different names mean the same part, merge them.</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>Items <span class="pill pill-muted">@Model.Items.Count</span></h1>
+            <p class="page-head-sub">Everything your company quotes for, shared by everyone. Two items with the same words in a different order are never added twice.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="/portal/items">Refresh</a>
+            <button type="button" class="btn btn-accent" onclick="openAddItem()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Add Item
+            </button>
+        </div>
+    </div>
     @if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert alert-ok">@Model.Message</div> }
     @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
     @if (!Model.CanEdit) { <div class="alert alert-warn">A supervisor, the owner or the office administrator can rename and merge items.</div> }
 
-    <details class="card form" style="margin-bottom:18px" open="@(Model.Items.Count == 0 || Model.Pending.Name.Length > 0)">
-        <summary style="cursor:pointer;font-weight:700;font-size:17px">Add an item</summary>
-        @if (Model.Similar.Count > 0)
-        {
-            <div class="alert alert-warn">
-                <strong>"@Model.Pending.Name"</strong> looks like an item already on the list:
-                @foreach (var s in Model.Similar) { <div>@s.Name@(s.LastPartNumber.Length > 0 ? $" — {s.LastPartNumber}" : "")</div> }
-                <form method="post" asp-page-handler="Add" style="margin-top:8px">
-                    <input type="hidden" name="confirmNew" value="true">
-                    <input type="hidden" name="name" value="@Model.Pending.Name"><input type="hidden" name="partNumber" value="@Model.Pending.LastPartNumber">
-                    <button class="btn btn-sm btn-accent" type="submit">No — it is different. Add "@Model.Pending.Name"</button>
-                </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="card">
+            <div class="empty-state">
+                <div class="empty-ico" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>
+                </div>
+                <p class="empty-title">No Items Found</p>
+                <p class="empty-sub">No quote items yet. Add your first item here or while requesting a quote.</p>
+                <button type="button" class="btn btn-accent" onclick="openAddItem()">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Item
+                </button>
             </div>
-        }
-        <form method="post" asp-page-handler="Add" style="max-width:640px;margin-top:10px">
-            <div class="row">
-                <div><label>Item</label><input name="name" required value="@Model.Pending.Name" placeholder="e.g. DDR4 memory 8GB"></div>
-                <div><label>Part number (optional)</label><input name="partNumber" value="@Model.Pending.LastPartNumber"></div>
-            </div>
-            <div class="actions"><button class="btn btn-accent" type="submit">Add item</button></div>
-        </form>
-        <p class="muted" style="font-size:13px;margin-top:10px">The same words in another order are never added twice. The part number is offered the first time the item is quoted.</p>
-    </details>
-
-    @if (Model.Items.Count == 0) { <div class="card">No items yet. Add the first one above, or while quoting.</div> }
+        </div>
+    }
     else
     {
-        <table>
-            <tr><th>Item</th><th>Last part number</th><th>Quoted</th>@if (Model.CanEdit) { <th>Rename</th><th>Merge into</th> }</tr>
-            @foreach (var i in Model.Items)
-            {
-                <tr>
-                    <td><strong>@i.Name</strong><br><span class="muted" style="font-size:12px">added by @i.CreatedBy</span></td>
-                    <td>@(i.LastPartNumber.Length > 0 ? i.LastPartNumber : "—")</td>
-                    <td>@(Model.Uses.TryGetValue(i.Id, out var n) ? n : 0)</td>
-                    @if (Model.CanEdit)
+        <div class="card" style="padding:0">
+            <div class="table-scroll">
+                <table style="border:0;border-radius:0;box-shadow:none">
+                    <tr><th>Item</th><th>Last part number</th><th>Quoted</th>@if (Model.CanEdit) { <th>Rename</th><th>Merge into</th> }</tr>
+                    @foreach (var i in Model.Items)
                     {
-                        <td>
-                            <form method="post" asp-page-handler="Rename" style="display:flex;gap:6px">
-                                <input type="hidden" name="itemId" value="@i.Id">
-                                <input name="name" value="@i.Name" style="flex:1;min-width:160px;padding:6px;border:1px solid var(--line);border-radius:8px">
-                                <button class="btn btn-sm" type="submit">Save</button>
-                            </form>
-                        </td>
-                        <td>
-                            <form method="post" asp-page-handler="Merge" style="display:flex;gap:6px"
-                                  onsubmit="return confirm('Merge @i.Name into the one you picked? It disappears from the list; quotes that used it keep what they said.')">
-                                <input type="hidden" name="fromId" value="@i.Id">
-                                <select name="intoId" style="padding:6px;border:1px solid var(--line);border-radius:8px">
-                                    @foreach (var o in Model.Items.Where(o => o.Id != i.Id)) { <option value="@o.Id">@o.Name</option> }
-                                </select>
-                                <button class="btn btn-sm" type="submit">Merge</button>
-                            </form>
-                        </td>
+                        <tr>
+                            <td><strong>@i.Name</strong><br><span class="muted" style="font-size:12px">added by @i.CreatedBy</span></td>
+                            <td>@(i.LastPartNumber.Length > 0 ? i.LastPartNumber : "—")</td>
+                            <td>@(Model.Uses.TryGetValue(i.Id, out var n) ? n : 0)</td>
+                            @if (Model.CanEdit)
+                            {
+                                <td>
+                                    <form method="post" asp-page-handler="Rename" style="display:flex;gap:6px">
+                                        <input type="hidden" name="itemId" value="@i.Id">
+                                        <input name="name" value="@i.Name" style="flex:1;min-width:160px;padding:6px;border:1px solid var(--line);border-radius:8px">
+                                        <button class="btn btn-sm" type="submit">Save</button>
+                                    </form>
+                                </td>
+                                <td>
+                                    <form method="post" asp-page-handler="Merge" style="display:flex;gap:6px"
+                                          onsubmit="return confirm('Merge @i.Name into the one you picked? It disappears from the list; quotes that used it keep what they said.')">
+                                        <input type="hidden" name="fromId" value="@i.Id">
+                                        <select name="intoId" style="padding:6px;border:1px solid var(--line);border-radius:8px">
+                                            @foreach (var o in Model.Items.Where(o => o.Id != i.Id)) { <option value="@o.Id">@o.Name</option> }
+                                        </select>
+                                        <button class="btn btn-sm" type="submit">Merge</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
                     }
-                </tr>
-            }
-        </table>
+                </table>
+            </div>
+        </div>
     }
+
+    <dialog id="addItemModal" class="moda-dialog" aria-labelledby="addItemTitle">
+        <div class="moda-dialog-head">
+            <h3 id="addItemTitle">Add an item</h3>
+            <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeAddItem()">✕</button>
+        </div>
+        <div class="moda-dialog-body">
+            @if (Model.Similar.Count > 0)
+            {
+                <div class="alert alert-warn">
+                    <strong>"@Model.Pending.Name"</strong> looks like an item already on the list:
+                    @foreach (var s in Model.Similar) { <div>@s.Name@(s.LastPartNumber.Length > 0 ? $" — {s.LastPartNumber}" : "")</div> }
+                    <form method="post" asp-page-handler="Add" style="margin-top:8px">
+                        <input type="hidden" name="confirmNew" value="true">
+                        <input type="hidden" name="name" value="@Model.Pending.Name"><input type="hidden" name="partNumber" value="@Model.Pending.LastPartNumber">
+                        <button class="btn btn-sm btn-accent" type="submit">No — it is different. Add "@Model.Pending.Name"</button>
+                    </form>
+                </div>
+            }
+            <form method="post" asp-page-handler="Add" class="form">
+                <div class="row">
+                    <div><label>Item</label><input name="name" id="newItemName" required value="@Model.Pending.Name" placeholder="e.g. DDR4 memory 8GB"></div>
+                    <div><label>Part number (optional)</label><input name="partNumber" value="@Model.Pending.LastPartNumber"></div>
+                </div>
+                <div class="actions" style="display:flex;gap:8px;justify-content:flex-end">
+                    <button type="button" class="btn" onclick="closeAddItem()">Cancel</button>
+                    <button class="btn btn-accent" type="submit">Add item</button>
+                </div>
+            </form>
+            <p class="muted" style="font-size:12.5px;margin:12px 0 0">The same words in another order are never added twice. The part number is offered the first time the item is quoted.</p>
+        </div>
+    </dialog>
 </div></section>
+<script>
+function openAddItem() {
+  var d = document.getElementById('addItemModal');
+  if (d && d.showModal) { d.showModal(); document.getElementById('newItemName').focus(); }
+}
+function closeAddItem() {
+  var d = document.getElementById('addItemModal');
+  if (d && d.close) d.close();
+}
+document.getElementById('addItemModal').addEventListener('click', function (e) {
+  if (e.target === this) closeAddItem();
+});
+@if (Model.Pending.Name.Length > 0 || Model.Similar.Count > 0 || !string.IsNullOrEmpty(Model.Error)) { <text>openAddItem();</text> }
+</script>

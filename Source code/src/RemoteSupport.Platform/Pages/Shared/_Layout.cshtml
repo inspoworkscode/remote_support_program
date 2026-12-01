@@ -56,10 +56,14 @@
     // the company, which means the stylesheet's default — dark — so nobody who has not asked for
     // anything sees a change.
     var appearance = RemoteSupport.Platform.Services.PortalIdentity.AppearanceOf(User);
-    var appNav = (section == "portal" && (freeTenant || isTenant || isBilling || isTechnician))
-              || (section == "owner" && isOwner);
+    var hideChrome = ViewData["HideChrome"] is true;
+    var appNav = !hideChrome && ((section == "portal" && (freeTenant || isTenant || isBilling || isTechnician))
+              || (section == "owner" && isOwner));
     var whoName = User.Identity?.Name ?? "";
     var whoEmail = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "";
+    var whoRoleLabel = RemoteSupport.Platform.Services.PortalIdentity.RoleOf(User) is var _r && _r != RemoteSupport.Platform.Data.TenantRole.None
+        ? RemoteSupport.Platform.Data.TenantRoles.Label(_r)
+        : (isOwner ? "Platform Owner" : "Administrator");
     var whoBits = whoName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
     var whoInitial = whoBits.Length >= 2 ? char.ToUpperInvariant(whoBits[0][0]).ToString() + char.ToUpperInvariant(whoBits[^1][0])
         : whoBits.Length == 1 ? char.ToUpperInvariant(whoBits[0][0]).ToString() : "";
@@ -81,6 +85,12 @@
             else if (!d.getAttribute('data-theme') && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) d.setAttribute('data-theme', 'light');
         } catch (e) { } })();</script>
     }
+    @if (appNav)
+    {
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap" rel="stylesheet">
+    }
     @* Stamped with the build, so a stylesheet change is never served from a browser cache.
        Added 2026-09-20 while chasing "the switch does nothing": a palette that has changed on
        the server and not in the browser is indistinguishable from a switch that does not work,
@@ -88,7 +98,7 @@
     <link rel="stylesheet" href="/site.css?v=@RemoteSupport.Platform.Services.BuildStamp.Value">
     @* Our logo (docs/logo, chosen 2026-10-26) as the tab's icon: the simple mark for small sizes, the .ico for old browsers. *@
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" href="/img/rsp-mark-small.svg" type="image/svg+xml">
+    <link rel="icon" href="/img/rsp-mark-small.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/img/rsp-mark-256.png">
     @* Portal pages repaint the signature colour from the tenant's branding. Public pages keep
        the product's own palette. *@
@@ -120,83 +130,15 @@
 @if (appNav)
 {
     <script>(function () { try { if (localStorage.getItem('rsp-side') === 'collapsed') document.body.classList.add('side-collapsed'); } catch (e) { } })();</script>
-}
-<header class="top">
-    <div class="wrap nav">
-        @if (appNav)
-        {
-            <button type="button" class="side-toggle" aria-controls="topnav" aria-expanded="true" aria-label="Hide menu" title="Hide menu">
-                <span class="side-toggle-mark" aria-hidden="true">‹</span>
-            </button>
-        }
-        @* The logo (docs/logo, 2026-10-26): dark lettering on light, white on dark — site.css shows the one that fits. *@
-        <a class="brand" href="/">
-            <img class="brand-logo logo-on-light" src="/img/rsp-logo.svg" alt="The Remote Support Program" width="200" height="36">
-            <img class="brand-logo logo-on-dark" src="/img/rsp-logo-white.svg" alt="The Remote Support Program" width="200" height="36">
-        </a>
-        @* On a phone (2026-10-02) the links fold behind this, so the header is one line and the work
-           gets the screen. Hidden on anything wider. The "waiting on you" count rides on it, so
-           folding the links never hides that somebody is waiting. *@
-        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="topnav"
-                onclick="this.setAttribute('aria-expanded', this.closest('.top').classList.toggle('open'))">
-            <span>Menu</span>
-            @if (askedCount > 0) { <span class="menu-badge" title="Waiting on your reply">@askedCount</span> }
-        </button>
-        @* The portal's and the owner's menus are tabs (2026-10-09): rounded buttons, the page you are on filled. *@
-        @if (appNav && companyName.Length > 0) { <a class="app-company" href="@(section == "owner" ? "/owner" : isTechnician && !isTenant ? "/portal/tickets" : isBilling && !isTenant ? "/portal/billing" : "/portal")">@companyName</a> }
-        @* The right of the header is the person: a bell for what is new, and their name. My account,
-           the light switch, mute and sign out open from that name, so the header stays one line. *@
-        @if (appNav && (section == "portal" || section == "owner"))
-        {
-            var goingTo = appearance == "light" ? "dark" : "light";
-            var here = Context.Request.Path + Context.Request.QueryString;
-            <div class="app-tools">
-                @if (section == "portal" && !freeTenant)
-                {
-                    <a class="head-bell" href="/portal/activity" title="Latest activity" aria-label="Latest activity">
-                        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
-                        <span class="head-bell-count" id="headBell" @(activityNew > 0 ? "" : "hidden")>@(activityNew > 0 ? activityNew.ToString() : "")</span>
-                    </a>
-                }
-                <div class="head-user">
-                    <button type="button" class="head-user-btn" aria-expanded="false" aria-haspopup="true" aria-controls="headMenu">
-                        <span class="head-avatar" aria-hidden="true">@whoInitial</span>
-                        <span class="head-user-text">
-                            <span class="head-user-name">@whoName</span>
-                            @if (whoEmail.Length > 0) { <span class="head-user-email">@whoEmail</span> }
-                        </span>
-                        <svg class="head-caret" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1.5 6 6.5 11 1.5"/></svg>
-                    </button>
-                    <div class="head-menu" id="headMenu" hidden>
-                        @if (section == "portal" && !freeTenant)
-                        {
-                            <a href="/portal/account">My account</a>
-                        }
-                        @if (section == "portal")
-                        {
-                            <form method="post" action="/portal/appearance" class="inline">
-                                <input type="hidden" name="theme" value="@goingTo">
-                                <input type="hidden" name="returnUrl" value="@here">
-                                <button type="submit" class="theme-toggle"
-                                        title="Switch this portal and your console to @goingTo. It is your choice, not the company's, and it follows you to any machine.">
-                                    @(goingTo == "dark" ? "☾" : "☀") @(goingTo == "dark" ? "Dark mode" : "Light mode")
-                                </button>
-                                @Html.AntiForgeryToken()
-                            </form>
-                            @if (!freeTenant)
-                            {
-                                <button type="button" id="soundToggle" class="theme-toggle" hidden></button>
-                            }
-                        }
-                        @if (!freeTenant)
-                        {
-                            <form method="post" action="/logout" class="inline"><a href="#" onclick="this.closest('form').submit();return false;">Sign out</a>@Html.AntiForgeryToken()</form>
-                        }
-                    </div>
-                </div>
-            </div>
-        }
-        <nav id="topnav" class="@(appNav ? "tabs side" : (section is "portal" or "owner" ? "tabs" : ""))">
+    <aside class="app-side" aria-label="Workspace navigation">
+        <div class="side-head">
+            <a class="side-brand" href="@(section == "owner" ? "/owner" : isTechnician && !isTenant ? "/portal/tickets" : isBilling && !isTenant ? "/portal/billing" : "/portal")">
+                <img class="side-brand-full logo-on-light" src="/img/rsp-logo.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" alt="The Remote Support Program" width="180" height="32">
+                <img class="side-brand-full logo-on-dark" src="/img/rsp-logo-white.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" alt="The Remote Support Program" width="180" height="32">
+                <img class="side-brand-mark" src="/img/rsp-mark-small.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" alt="RSP" width="28" height="28">
+            </a>
+        </div>
+        <nav id="topnav" class="tabs side">
             @if (section == "portal" && freeTenant)
             {
                 @* This order is what tools/freeportal checks: Computers, Downloads, My account, Billing, Upgrade, Sign out. *@
@@ -214,8 +156,7 @@
             else if (section == "portal" && isTenant)
             {
                 <div class="side-scroll">
-                <div class="side-group">
-                    <div class="side-label">Work</div>
+                <div class="side-list">
                     <a href="/portal">Dashboard</a>
                     <div class="side-row">
                         <a href="/portal/tickets">Tickets</a>@if (askedCount > 0) { <a href="/portal/tickets?filter=asked" class="pill pill-warn" title="Somebody asked you something and is waiting for your reply">@askedCount</a> }
@@ -223,62 +164,102 @@
                     <div class="side-row">
                         <a href="/portal/activity">Latest activity</a><a href="/portal/activity" id="activityBadge" class="pill pill-warn" title="New on tickets since you last looked" style="@(activityNew > 0 ? "" : "display:none")">@RemoteSupport.Shared.ActivityWords.Count(activityNew)</a>
                     </div>
-                    <a href="/portal/clients">Clients</a>
-                    <a href="/portal/devices">Devices</a>
-                    <a href="/portal/sessions">Sessions</a>
-                    <a href="/portal/healthchecks">Health checks</a>
-                    <a href="/portal/kb">Knowledge base</a>
-                </div>
-                <div class="side-group">
-                    <div class="side-label">Office</div>
-                    <div class="side-row">
-                        <a href="/portal/tickets?filter=billing">Billing queue</a>@if (billingWaiting != null) { <a href="/portal/tickets?filter=billing" id="billingBadge" class="pill pill-warn" title="Jobs in the billing queue waiting for the office to do something" style="@(billingWaiting > 0 ? "" : "display:none")">@billingWaiting</a> }
+
+                    <div class="side-acc" data-acc="support">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                            <span class="nav-label">Support</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/portal/clients">Clients</a>
+                            <a href="/portal/devices">Devices</a>
+                            <a href="/portal/sessions">Sessions</a>
+                            <a href="/portal/healthchecks">Health checks</a>
+                            <a href="/portal/kb">Knowledge base</a>
+                        </div>
                     </div>
-                    <a href="/portal/billing">Billing</a>
-                    <a href="/portal/items">Items</a>
-                    <a href="/portal/suppliers">Suppliers</a>
-                    <a href="/portal/workload">Who has what</a>
-                    <a href="/portal/jobtypes">Job types</a>
-                </div>
-                <div class="side-group">
-                    <div class="side-label">Setup</div>
-                    <a href="/portal/branding">Branding</a>
-                    <a href="/portal/technicians">People</a>
-                    <a href="/portal/downloads">Downloads</a>
-                    <a href="/portal/websupport">Browser support</a>
-                    <a href="/portal/outsiders">Outside help</a>
-                    <a href="/portal/webchat">Website chat</a>
-                    <a href="/portal/mailintake">Tickets by email</a>
-                    <a href="/portal/export">Export</a>
+
+                    <div class="side-acc" data-acc="office">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                            <span class="nav-label">Office</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <div class="side-row">
+                                <a href="/portal/tickets?filter=billing">Billing queue</a>@if (billingWaiting != null) { <a href="/portal/tickets?filter=billing" id="billingBadge" class="pill pill-warn" title="Jobs in the billing queue waiting for the office to do something" style="@(billingWaiting > 0 ? "" : "display:none")">@billingWaiting</a> }
+                            </div>
+                            <a href="/portal/billing">Billing</a>
+                            <a href="/portal/items">Items</a>
+                            <a href="/portal/suppliers">Suppliers</a>
+                            <a href="/portal/workload">Who has what</a>
+                            <a href="/portal/jobtypes">Job types</a>
+                        </div>
+                    </div>
+
+                    <hr class="side-sep">
+
+                    <div class="side-acc" data-acc="admin">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            <span class="nav-label">Administration</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/portal/branding">Branding</a>
+                            <a href="/portal/technicians">People</a>
+                            <a href="/portal/downloads">Downloads</a>
+                            <a href="/portal/websupport">Browser support</a>
+                            <a href="/portal/outsiders">Outside help</a>
+                            <a href="/portal/webchat">Website chat</a>
+                            <a href="/portal/mailintake">Tickets by email</a>
+                            <a href="/portal/export">Export</a>
+                        </div>
+                    </div>
                 </div>
                 </div>
             }
             else if (section == "portal" && isBilling)
             {
                 <div class="side-scroll">
-                <div class="side-group">
-                    <div class="side-label">Work</div>
-                    <a href="/portal/clients">Clients</a>
-                    <a href="/portal/kb">Knowledge base</a>
+                <div class="side-list">
                     <div class="side-row">
                         <a href="/portal/tickets">Tickets</a>@if (askedCount > 0) { <a href="/portal/tickets?filter=asked" class="pill pill-warn" title="Somebody asked you something and is waiting for your reply">@askedCount</a> }
                     </div>
                     <div class="side-row">
                         <a href="/portal/activity">Latest activity</a><a href="/portal/activity" id="activityBadge" class="pill pill-warn" title="New on tickets since you last looked" style="@(activityNew > 0 ? "" : "display:none")">@RemoteSupport.Shared.ActivityWords.Count(activityNew)</a>
                     </div>
-                    <a href="/portal/devices">Devices</a>
-                    <a href="/portal/webchat">Website chat</a>
-                </div>
-                <div class="side-group">
-                    <div class="side-label">Office</div>
-                    <div class="side-row">
-                        <a href="/portal/tickets?filter=billing">Billing queue</a>@if (billingWaiting != null) { <a href="/portal/tickets?filter=billing" id="billingBadge" class="pill pill-warn" title="Jobs in the billing queue waiting for the office to do something" style="@(billingWaiting > 0 ? "" : "display:none")">@billingWaiting</a> }
+                    <div class="side-acc" data-acc="support">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                            <span class="nav-label">Support</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/portal/clients">Clients</a>
+                            <a href="/portal/devices">Devices</a>
+                            <a href="/portal/kb">Knowledge base</a>
+                            <a href="/portal/webchat">Website chat</a>
+                        </div>
                     </div>
-                    <a href="/portal/billing">Billing</a>
-                    <a href="/portal/items">Items</a>
-                    <a href="/portal/suppliers">Suppliers</a>
-                    <a href="/portal/jobtypes">Job types</a>
-                    <a href="/portal/workload">Who has what</a>
+                    <div class="side-acc" data-acc="office">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+                            <span class="nav-label">Office</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <div class="side-row">
+                                <a href="/portal/tickets?filter=billing">Billing queue</a>@if (billingWaiting != null) { <a href="/portal/tickets?filter=billing" id="billingBadge" class="pill pill-warn" title="Jobs in the billing queue waiting for the office to do something" style="@(billingWaiting > 0 ? "" : "display:none")">@billingWaiting</a> }
+                            </div>
+                            <a href="/portal/billing">Billing</a>
+                            <a href="/portal/items">Items</a>
+                            <a href="/portal/suppliers">Suppliers</a>
+                            <a href="/portal/jobtypes">Job types</a>
+                            <a href="/portal/workload">Who has what</a>
+                        </div>
+                    </div>
                 </div>
                 </div>
             }
@@ -288,8 +269,7 @@
                    company. Billing is absent here AND refused by the page policy — the nav is
                    convenience, the policy is the rule. *@
                 <div class="side-scroll">
-                <div class="side-group">
-                    <div class="side-label">Work</div>
+                <div class="side-list">
                     <div class="side-row">
                         <a href="/portal/tickets">Tickets</a>@if (askedCount > 0) { <a href="/portal/tickets?filter=asked" class="pill pill-warn" title="Somebody asked you something and is waiting for your reply">@askedCount</a> }
                     </div>
@@ -297,8 +277,8 @@
                         <a href="/portal/activity">Latest activity</a><a href="/portal/activity" id="activityBadge" class="pill pill-warn" title="New on tickets since you last looked" style="@(activityNew > 0 ? "" : "display:none")">@RemoteSupport.Shared.ActivityWords.Count(activityNew)</a>
                     </div>
                     <a href="/portal/clients">Clients</a>
-                    <a href="/portal/kb">Knowledge base</a>
                     <a href="/portal/devices">Devices</a>
+                    <a href="/portal/kb">Knowledge base</a>
                     <a href="/portal/webchat">Website chat</a>
                 </div>
                 </div>
@@ -306,64 +286,265 @@
             else if (section == "owner" && isOwner)
             {
                 <div class="side-scroll">
-                <div class="side-group">
-                    <div class="side-label">Companies</div>
+                <div class="side-list">
                     <a href="/owner">Dashboard</a>
-                    <a href="/owner/approvals">Approvals</a>
-                    <a href="/owner/pilots">Pilots</a>
-                    <a href="/owner/free">Basic version</a>
-                    <a href="/owner/tenants">All companies</a>
-                    <a href="/owner/reviews">Reviews</a>
-                </div>
-                <div class="side-group">
-                    <div class="side-label">Servers</div>
-                    <a href="/owner/servers">Servers</a>
-                    <a href="/owner/updates">Updates</a>
-                </div>
-                <div class="side-group">
-                    <div class="side-label">Settings</div>
-                    <a href="/owner/admins">Admins</a>
-                    <a href="/owner/log">Log</a>
-                    <a href="/owner/mail">Mail</a>
-                    <a href="/owner/payfast">PayFast</a>
-                    <a href="/owner/preview">Preview</a>
+                    <div class="side-acc" data-acc="companies">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5h9v16M13 9h7v12"/><path d="M7 9h2M7 13h2M7 17h2"/></svg>
+                            <span class="nav-label">Companies</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/owner/approvals">Approvals</a>
+                            <a href="/owner/pilots">Pilots</a>
+                            <a href="/owner/free">Basic version</a>
+                            <a href="/owner/tenants">All companies</a>
+                            <a href="/owner/reviews">Reviews</a>
+                        </div>
+                    </div>
+                    <div class="side-acc" data-acc="servers">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 7h.01M7 17h.01"/></svg>
+                            <span class="nav-label">Servers</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/owner/servers">Servers</a>
+                            <a href="/owner/updates">Updates</a>
+                        </div>
+                    </div>
+                    <hr class="side-sep">
+                    <div class="side-acc" data-acc="settings">
+                        <button type="button" class="side-acc-btn" aria-expanded="false">
+                            <svg class="nav-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            <span class="nav-label">Settings</span>
+                            <svg class="side-chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                        <div class="side-sub">
+                            <a href="/owner/admins">Admins</a>
+                            <a href="/owner/log">Log</a>
+                            <a href="/owner/mail">Mail</a>
+                            <a href="/owner/payfast">PayFast</a>
+                            <a href="/owner/preview">Preview</a>
+                        </div>
+                    </div>
                 </div>
                 </div>
             }
-            else
-            {
-                @* What we do, not "Home / Features" (the website report: menus are a search engine's first clue). *@
-                <a href="/remote-support">Remote support</a>
-                <a href="/ticketing">Job cards</a>
-                <a href="/features">All features</a>
-                <a href="/pricing">Pricing</a>
-                <a href="/about">About</a>
-                @if (isTenant) { <a href="/portal">My portal</a> } else { <a href="/login">Sign in</a> }
-                @if (signupsOn) { <a class="btn btn-accent" href="/signup">Start free trial</a> }
-                else { <a class="btn btn-accent" href="/about#contact">Contact us</a> }
-                @* The same switch as the portal's, last in the menu. Hidden until the script below gives it its words:
-                   without a script there is nothing it could do. *@
-                <button type="button" id="siteTheme" class="theme-toggle" hidden></button>
-                <script>
-                (function () {
-                    var d = document.documentElement, b = document.getElementById('siteTheme');
-                    function words() {
-                        var light = d.getAttribute('data-theme') === 'light';
-                        b.textContent = light ? '☾ Dark mode' : '☀ Light mode';
-                        b.title = 'Show this website ' + (light ? 'dark' : 'light') + '. Remembered in this browser only.';
-                    }
-                    b.addEventListener('click', function () {
-                        var to = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-                        d.setAttribute('data-theme', to);
-                        try { localStorage.setItem('rsp-theme', to); } catch (e) { }
-                        words();
-                    });
-                    words(); b.hidden = false;
-                })();
-                </script>
-            }
-
         </nav>
+        <div class="side-foot">
+            <span class="side-foot-ver">RemoteSupport v2.5</span>
+            <span class="side-foot-dot" title="System Online"></span>
+        </div>
+    </aside>
+}
+<header class="top">
+    <div class="wrap nav">
+        @if (appNav)
+        {
+            <button type="button" class="side-toggle" aria-controls="topnav" aria-expanded="true" aria-label="Hide menu" title="Hide menu">
+                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+            </button>
+        }
+        @* The logo (docs/logo, 2026-10-26): dark lettering on light, white on dark — site.css shows the one that fits. *@
+        <a class="brand" href="/">
+            <img class="brand-logo logo-on-light" src="/img/rsp-logo.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" alt="The Remote Support Program" width="200" height="36">
+            <img class="brand-logo logo-on-dark" src="/img/rsp-logo-white.svg?v=@RemoteSupport.Platform.Services.BuildStamp.Value" alt="The Remote Support Program" width="200" height="36">
+        </a>
+        @* On a phone (2026-10-02) the links fold behind this, so the header is one line and the work
+           gets the screen. Hidden on anything wider. The "waiting on you" count rides on it, so
+           folding the links never hides that somebody is waiting. *@
+        <button type="button" class="menu-btn" aria-expanded="false" aria-controls="topnav"
+                onclick="document.body.classList.toggle('nav-open'); this.setAttribute('aria-expanded', this.closest('.top').classList.toggle('open'))">
+            <span>Menu</span>
+            @if (askedCount > 0) { <span class="menu-badge" title="Waiting on your reply">@askedCount</span> }
+        </button>
+        @* The portal's and the owner's menus are tabs (2026-10-09): rounded buttons, the page you are on filled. *@
+        @if (appNav && companyName.Length > 0) { <a class="app-company" href="@(section == "owner" ? "/owner" : isTechnician && !isTenant ? "/portal/tickets" : isBilling && !isTenant ? "/portal/billing" : "/portal")">@companyName</a> }
+        @* The right of the header is the person: quick action pill, light/dark toggle, a bell for what is new, and their name. *@
+        @if (appNav && (section == "portal" || section == "owner"))
+        {
+            var goingTo = appearance == "light" ? "dark" : "light";
+            var here = Context.Request.Path + Context.Request.QueryString;
+            <div class="app-tools">
+                @if (section == "portal" && !freeTenant)
+                {
+                    <a class="head-action-pill" href="/portal/tickets/new" title="Create a new ticket">
+                        <span class="head-pulse" aria-hidden="true"></span>
+                        <span>+ New ticket</span>
+                    </a>
+                }
+                else if (section == "owner")
+                {
+                    <a class="head-action-pill" href="/owner/approvals" title="Pending company approvals">
+                        <span class="head-pulse" aria-hidden="true"></span>
+                        <span>Approvals</span>
+                    </a>
+                }
+                @if (section == "portal")
+                {
+                    <form method="post" action="/portal/appearance" class="inline">
+                        <input type="hidden" name="theme" value="@goingTo">
+                        <input type="hidden" name="returnUrl" value="@here">
+                        <button type="submit" class="head-theme-btn"
+                                aria-label="Switch to @goingTo mode"
+                                title="Switch to @goingTo mode">
+                            @if (goingTo == "dark")
+                            {
+                                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                            }
+                        </button>
+                        @Html.AntiForgeryToken()
+                    </form>
+                }
+                @if (section == "portal" && !freeTenant)
+                {
+                    <a class="head-bell" href="/portal/activity" title="Latest activity" aria-label="Latest activity">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+                        <span class="head-bell-count" id="headBell" @(activityNew > 0 ? "" : "hidden")>@(activityNew > 0 ? activityNew.ToString() : "")</span>
+                    </a>
+                }
+                <div class="head-user">
+                    <button type="button" class="head-user-btn" aria-expanded="false" aria-haspopup="true" aria-controls="headMenu">
+                        <span class="head-welcome">Welcome,</span>
+                        <span class="head-user-name">@whoName</span>
+                        <span class="head-avatar" aria-hidden="true">@whoInitial</span>
+                    </button>
+                    <div class="head-menu" id="headMenu" hidden>
+                        <div class="hm-head">
+                            <div class="hm-name">@whoName</div>
+                            @if (whoEmail.Length > 0) { <div class="hm-email">@whoEmail</div> }
+                        </div>
+
+                        <div id="hmMain">
+                            <div class="hm-body">
+                                <div class="hm-info">
+                                    <div class="hm-row">
+                                        <span class="hm-ico is-ok" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5h9v16M13 9h7v12"/><path d="M7 9h2M7 13h2M7 17h2"/></svg>
+                                        </span>
+                                        <span class="hm-val">@(companyName.Length > 0 ? companyName : "The Remote Support Program")</span>
+                                    </div>
+                                    <div class="hm-row">
+                                        <span class="hm-ico is-blue" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                        </span>
+                                        <span class="hm-val">@whoRoleLabel</span>
+                                    </div>
+                                    <div class="hm-row">
+                                        <span class="hm-ico is-warn" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                                        </span>
+                                        <span class="hm-muted">Last login: <strong class="hm-val">Active now</strong></span>
+                                    </div>
+                                </div>
+                                <hr class="hm-sep">
+                                <div class="hm-roles">
+                                    <span class="hm-roles-lbl">Roles:</span>
+                                    <span class="pill pill-ok">@whoRoleLabel</span>
+                                </div>
+                            </div>
+
+                            <div class="hm-foot">
+                                @if (section == "portal" && !freeTenant)
+                                {
+                                    <a href="/portal/account" class="hm-item">
+                                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                        <span>View Profile</span>
+                                    </a>
+                                }
+                                @if (section == "portal")
+                                {
+                                    <button type="button" id="hmSettingsBtn" class="hm-item hm-between">
+                                        <span class="hm-item-in">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                            <span>Settings</span>
+                                        </span>
+                                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                                    </button>
+                                }
+                                @if (!freeTenant)
+                                {
+                                    <hr class="hm-sep" style="margin:4px 4px">
+                                    <form method="post" action="/logout" class="inline">
+                                        <a href="#" class="hm-item hm-logout" onclick="this.closest('form').submit();return false;">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                                            <span>Log out</span>
+                                        </a>
+                                        @Html.AntiForgeryToken()
+                                    </form>
+                                }
+                            </div>
+                        </div>
+
+                        @if (section == "portal")
+                        {
+                            <div id="hmSettings" hidden>
+                                <div class="hm-sub-bar">
+                                    <button type="button" id="hmBackBtn" class="hm-back">
+                                        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                                        <span>Settings</span>
+                                    </button>
+                                </div>
+                                <div class="hm-foot">
+                                    <form method="post" action="/portal/appearance" class="inline">
+                                        <input type="hidden" name="theme" value="@goingTo">
+                                        <input type="hidden" name="returnUrl" value="@here">
+                                        <button type="submit" class="theme-toggle hm-item"
+                                                title="Switch this portal and your console to @goingTo. It is your choice, not the company's, and it follows you to any machine.">
+                                            @(goingTo == "dark" ? "☾" : "☀") @(goingTo == "dark" ? "Dark mode" : "Light mode")
+                                        </button>
+                                        @Html.AntiForgeryToken()
+                                    </form>
+                                    @if (!freeTenant)
+                                    {
+                                        <button type="button" id="soundToggle" class="theme-toggle hm-item" hidden></button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        @if (!appNav)
+        {
+        <nav id="topnav" class="@(section is "portal" or "owner" ? "tabs" : "")">
+            @* What we do, not "Home / Features" (the website report: menus are a search engine's first clue). *@
+            <a href="/remote-support">Remote support</a>
+            <a href="/ticketing">Job cards</a>
+            <a href="/features">All features</a>
+            <a href="/pricing">Pricing</a>
+            <a href="/about">About</a>
+            @if (isTenant) { <a href="/portal">My portal</a> } else { <a href="/login">Sign in</a> }
+            @if (signupsOn) { <a class="btn btn-accent" href="/signup">Start free trial</a> }
+            else { <a class="btn btn-accent" href="/about#contact">Contact us</a> }
+            @* The same switch as the portal's, last in the menu. Hidden until the script below gives it its words:
+               without a script there is nothing it could do. *@
+            <button type="button" id="siteTheme" class="theme-toggle" hidden></button>
+            <script>
+            (function () {
+                var d = document.documentElement, b = document.getElementById('siteTheme');
+                function words() {
+                    var light = d.getAttribute('data-theme') === 'light';
+                    b.textContent = light ? '☾ Dark mode' : '☀ Light mode';
+                    b.title = 'Show this website ' + (light ? 'dark' : 'light') + '. Remembered in this browser only.';
+                }
+                b.addEventListener('click', function () {
+                    var to = d.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+                    d.setAttribute('data-theme', to);
+                    try { localStorage.setItem('rsp-theme', to); } catch (e) { }
+                    words();
+                });
+                words(); b.hidden = false;
+            })();
+            </script>
+        </nav>
+        }
         @* Which tab this page is (2026-10-09): the menu link the address starts with, the longest that does —
            /portal/tickets/7 is Tickets, /portal/tickets?filter=billing is Billing queue. A section's own root
            (/portal, the Dashboard) only on itself, or every page would be the Dashboard's. One thing named by its
@@ -395,13 +576,34 @@
             var userBtn = document.querySelector('.head-user-btn');
             var userMenu = document.getElementById('headMenu');
             if (userBtn && userMenu) {
-                function closeUser() { userMenu.setAttribute('hidden', ''); userBtn.setAttribute('aria-expanded', 'false'); }
+                var hmMain = document.getElementById('hmMain');
+                var hmSet = document.getElementById('hmSettings');
+                var hmSetBtn = document.getElementById('hmSettingsBtn');
+                var hmBackBtn = document.getElementById('hmBackBtn');
+                function showMain() {
+                    if (hmMain) hmMain.removeAttribute('hidden');
+                    if (hmSet) hmSet.setAttribute('hidden', '');
+                }
+                function closeUser() { userMenu.setAttribute('hidden', ''); userBtn.setAttribute('aria-expanded', 'false'); showMain(); }
                 userBtn.addEventListener('click', function (e) {
                     e.stopPropagation();
                     var open = userMenu.hasAttribute('hidden');
-                    if (open) { userMenu.removeAttribute('hidden'); userBtn.setAttribute('aria-expanded', 'true'); }
+                    if (open) { showMain(); userMenu.removeAttribute('hidden'); userBtn.setAttribute('aria-expanded', 'true'); }
                     else closeUser();
                 });
+                if (hmSetBtn && hmSet && hmMain) {
+                    hmSetBtn.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        hmMain.setAttribute('hidden', '');
+                        hmSet.removeAttribute('hidden');
+                    });
+                }
+                if (hmBackBtn && hmSet && hmMain) {
+                    hmBackBtn.addEventListener('click', function (e) {
+                        e.stopPropagation();
+                        showMain();
+                    });
+                }
                 userMenu.addEventListener('click', function (e) { e.stopPropagation(); });
                 document.addEventListener('click', closeUser);
                 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeUser(); });
@@ -474,18 +676,48 @@
                     }
                 });
             }
-            if (!nav || !nav.classList.contains('tabs')) return;
+            if (!nav) return;
             var sections = { t: '/portal/tickets', c: '/portal/clients', a: '/portal/kb', r: '/portal/recurring' };
-            var path = location.pathname.replace(/\/$/, '').replace(/^\/portal\/([tcar])(?=\/)/, function (m, k) { return sections[k]; });
+            var path = (location.pathname.replace(/\/$/, '') || '/').replace(/^\/portal\/([tcar])(?=\/)/, function (m, k) { return sections[k]; });
             var here = path + location.search, best = null, len = -1;
-            document.querySelectorAll('#topnav a:not(.pill), .app-tools a:not(.pill)').forEach(function (a) {
+            document.querySelectorAll('#topnav a:not(.pill):not(.btn), .app-tools a:not(.pill)').forEach(function (a) {
                 var h = a.getAttribute('href') || '';
                 if (h === '' || h === '#') return;
-                var root = h.split('?')[0].split('/').filter(Boolean).length <= 1;
-                var ok = here === h || (!root && here.indexOf(h) === 0 && (h.indexOf('?') >= 0 || /[\/?]/.test(here.charAt(h.length))));
+                var hPath = h.split('#')[0];
+                var root = hPath.split('?')[0].split('/').filter(Boolean).length <= 1;
+                var ok = here === hPath || path === hPath || (!root && here.indexOf(hPath) === 0 && (hPath.indexOf('?') >= 0 || /[\/?]/.test(here.charAt(hPath.length))));
                 if (ok && h.length > len) { best = a; len = h.length; }
             });
-            if (best) best.setAttribute('aria-current', 'page');
+            if (best) {
+                best.setAttribute('aria-current', 'page');
+                var acc = best.closest('.side-acc');
+                if (acc) {
+                    acc.classList.add('open');
+                    var btn = acc.querySelector('.side-acc-btn');
+                    if (btn) btn.setAttribute('aria-expanded', 'true');
+                }
+            }
+            document.querySelectorAll('.side-acc-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var acc = btn.closest('.side-acc');
+                    if (!acc) return;
+                    if (document.body.classList.contains('side-collapsed') && window.innerWidth > 700) {
+                        document.body.classList.remove('side-collapsed');
+                        try { localStorage.setItem('rsp-side', 'open'); } catch (e) { }
+                        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+                    }
+                    var wasOpen = acc.classList.contains('open');
+                    document.querySelectorAll('#topnav .side-acc.open').forEach(function (other) {
+                        other.classList.remove('open');
+                        var ob = other.querySelector('.side-acc-btn');
+                        if (ob) ob.setAttribute('aria-expanded', 'false');
+                    });
+                    if (!wasOpen) {
+                        acc.classList.add('open');
+                        btn.setAttribute('aria-expanded', 'true');
+                    }
+                });
+            });
         })();
         </script>
     </div>
@@ -558,7 +790,7 @@
     <script src="/sounds.js?v=@RemoteSupport.Platform.Services.BuildStamp.Value" defer></script>
     <script src="/chat.js?v=@RemoteSupport.Platform.Services.BuildStamp.Value" defer></script>
 }
-@if (section == "public")
+@if (section == "public" && !hideChrome)
 {
     @* Every page of the site from every page (more for a search engine to follow), and the three PayFast checks for:
        terms, refunds and privacy, linked from the home page. *@
@@ -624,7 +856,7 @@
         <script src="/webchat/@(Uri.EscapeDataString(chatSlug)).js?site=1" async></script>
     }
 }
-else
+else if (!hideChrome)
 {
     <footer class="foot">
         <div class="wrap">

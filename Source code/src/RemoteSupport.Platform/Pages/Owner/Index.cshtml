@@ -12,12 +12,41 @@
     string Up(DateTime started) { var d = DateTime.UtcNow - started; return d.TotalDays >= 1 ? $"up {(int)d.TotalDays} day{((int)d.TotalDays == 1 ? "" : "s")}" : d.TotalHours >= 1 ? $"up {(int)d.TotalHours} h" : $"up {(int)Math.Max(1, d.TotalMinutes)} min"; }
 }
 <section class="portal"><div class="wrap">
-    <h1>Dashboard</h1>
+    <div class="page-head-bar">
+        <div>
+            <h1>Dashboard</h1>
+            <p class="page-head-sub">Platform fleet health, active companies, seat usage, and live server telemetry.</p>
+        </div>
+        <div class="page-actions">
+            <a class="btn" href="/owner/tenants">All companies</a>
+            <a class="btn btn-accent" href="/owner/approvals">Approvals</a>
+        </div>
+    </div>
     <div class="stats">
-        <div class="stat"><div class="n">@Model.Fleet.Count</div><div class="l">Server@(Model.Fleet.Count == 1 ? "" : "s")</div></div>
-        <div class="stat"><div class="n">@companies.Count(x => x.c.ServiceOn)</div><div class="l">Companies using it (@companies.Count in all)</div></div>
-        <div class="stat"><div class="n">@companies.Sum(x => x.c.People)</div><div class="l">People, @companies.Sum(x => x.c.Technicians) of them technicians</div></div>
-        <div class="stat"><div class="n">@companies.Sum(x => x.c.Machines).ToString("N0")</div><div class="l">Machines, @companies.Sum(x => x.c.MachinesOnline).ToString("N0") online now</div></div>
+        <div class="stat">
+            <div class="stat-top">
+                <div><div class="l">Servers</div><div class="n">@Model.Fleet.Count</div></div>
+                <span class="stat-ico is-blue" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 7h.01M7 17h.01"/></svg></span>
+            </div>
+        </div>
+        <div class="stat">
+            <div class="stat-top">
+                <div><div class="l">Companies using it (@companies.Count in all)</div><div class="n">@companies.Count(x => x.c.ServiceOn)</div></div>
+                <span class="stat-ico is-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5h9v16M13 9h7v12"/></svg></span>
+            </div>
+        </div>
+        <div class="stat">
+            <div class="stat-top">
+                <div><div class="l">People (@companies.Sum(x => x.c.Technicians) technicians)</div><div class="n">@companies.Sum(x => x.c.People)</div></div>
+                <span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
+            </div>
+        </div>
+        <div class="stat">
+            <div class="stat-top">
+                <div><div class="l">Machines (@companies.Sum(x => x.c.MachinesOnline).ToString("N0") online)</div><div class="n">@companies.Sum(x => x.c.Machines).ToString("N0")</div></div>
+                <span class="stat-ico is-warn" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>
+            </div>
+        </div>
     </div>
     @if (pending + waiting > 0)
     {

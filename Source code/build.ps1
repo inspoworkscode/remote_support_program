@@ -240,22 +240,28 @@ Write-Host "  technician\  -> your technicians"
 Write-Host "  server\      -> your Windows server"
 if ($Linux) { Write-Host "  server-linux\-> your Linux server" }
 
-if ($Installers) {
+if ($Installers -or $Platform) {
     $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
     if (-not (Test-Path $iscc)) { $iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" }
-    if (-not (Test-Path $iscc)) { Write-Warning "Inno Setup (ISCC.exe) not found; skipping installer compile."; return }
+    if (-not (Test-Path $iscc)) { throw "Inno Setup (ISCC.exe) is required to create the technician setup download. Install Inno Setup 6 and rerun the build." }
     Write-Host "`n== Compiling installers ==" -ForegroundColor Cyan
-    & $iscc "/DAppVersion=$buildVersion" (Join-Path $root "installers\client.iss")
+    if ($Installers) { & $iscc "/DAppVersion=$buildVersion" (Join-Path $root "installers\client.iss") }
     & $iscc "/DAppVersion=$buildVersion" (Join-Path $root "installers\technician.iss")
 
     # The setup .exe is the file SmartScreen judges first - it is what the customer downloads and
     # double-clicks - so it needs its own signature on top of the signed payload inside it.
     # Inno generates the uninstaller on the customer's machine at install time, so unins000.exe
     # can never carry ours; that is a known gap, not an oversight.
-    Invoke-Signing $sign "the installers" @(
-        (Join-Path $dist "installers\TheRemoteSupportProgram-Client-Setup.exe"),
-        (Join-Path $dist "installers\TheRemoteSupportProgram-Technician-Setup.exe")
-    )
+    $installerFiles = @((Join-Path $dist "installers\TheRemoteSupportProgram-Technician-Setup.exe"))
+    if ($Installers) { $installerFiles += (Join-Path $dist "installers\TheRemoteSupportProgram-Client-Setup.exe") }
+    Invoke-Signing $sign "the installers" $installerFiles
 
-    Write-Host "Installers written to $dist\installers" -ForegroundColor Green
+    $technicianSetup = Join-Path $dist "installers\TheRemoteSupportProgram-Technician-Setup.exe"
+    Copy-Item $technicianSetup (Join-Path $techOut "TheRemoteSupportProgram-Technician-Setup.exe") -Force
+    if ($Platform) {
+        Copy-Item $technicianSetup (Join-Path $plat "payloads\technician\TheRemoteSupportProgram-Technician-Setup.exe") -Force
+    }
+
+    Write-Host "Technician installer staged for downloads at $technicianSetup" -ForegroundColor Green
+    if ($Installers) { Write-Host "Installers written to $dist\installers" -ForegroundColor Green }
 }
