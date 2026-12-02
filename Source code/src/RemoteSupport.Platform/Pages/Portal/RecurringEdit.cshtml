@@ -8,25 +8,30 @@
     bool may = Model.MayChange;
     string[] dayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
 }
-<section class="portal"><div class="wrap">
-    <p><a href="/portal/recurring">← Recurring tasks</a></p>
-    <h1>
-        @(r == null ? "New recurring task" : r.Title)
-        @if (r != null) { <span class="pill @(r.CancelledUtc == null ? "pill-ok" : "pill-muted")">@(r.CancelledUtc == null ? "Active" : "Cancelled")</span> }
-    </h1>
-    <p class="muted">Set it up once: a ticket opens for the people on it on the morning of every day it falls due.
-        If the last one is not done by then, the next opens anyway and the old one shows as overdue.</p>
-    @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
-    @if (r != null && r.CancelledUtc != null)
-    {
-        <div class="alert alert-warn">Cancelled @r.CancelledUtc.Value.Local().ToString("d MMMM yyyy") by @r.CancelledBy: @r.CancelReason. No more tickets will be opened.</div>
-    }
-    else if (r != null && !may)
-    {
-        <div class="alert alert-warn">Only the people on this task, a supervisor or the owner may change or cancel it.</div>
-    }
+<section class="portal"><div class="wrap moda-modal-page">
+    <div class="moda-modal-card">
+        <div class="moda-dialog-head">
+            <div>
+                <h3>
+                    @(r == null ? "New recurring task" : r.Title)
+                    @if (r != null) { <span class="pill @(r.CancelledUtc == null ? "pill-ok" : "pill-muted")" style="margin-left:8px">@(r.CancelledUtc == null ? "Active" : "Cancelled")</span> }
+                </h3>
+                <p class="muted" style="font-size:12.5px;margin:2px 0 0">Set it up once: a ticket opens for the people on it on the morning of every day it falls due.</p>
+            </div>
+            <a class="moda-dialog-close" href="/portal/recurring" aria-label="Close" title="Back to recurring tasks">&times;</a>
+        </div>
+        <div class="moda-dialog-body">
+            @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
+            @if (r != null && r.CancelledUtc != null)
+            {
+                <div class="alert alert-warn">Cancelled @r.CancelledUtc.Value.Local().ToString("d MMMM yyyy") by @r.CancelledBy: @r.CancelReason. No more tickets will be opened.</div>
+            }
+            else if (r != null && !may)
+            {
+                <div class="alert alert-warn">Only the people on this task, a supervisor or the owner may change or cancel it.</div>
+            }
 
-    <form method="post" asp-page-handler="Save" asp-route-which="@(r?.Number.ToString() ?? "new")" class="card form" style="max-width:860px">
+            <form method="post" asp-page-handler="Save" asp-route-which="@(r?.Number.ToString() ?? "new")" class="form">
         <fieldset disabled="@(!may)" style="border:0;padding:0;margin:0">
         <h3>The task</h3>
         <label>Subject</label><input name="Subject" value="@Model.Subject" required placeholder="e.g. Monthly backup check — Smith &amp; Co">
@@ -97,10 +102,13 @@
         {
             <p class="muted" style="margin-top:14px">@RecurringTaskService.Describe(r). Next: <strong>@RecurringTaskService.Day(r.NextDue)</strong>.</p>
         }
-        @if (may)
-        {
-            <div class="actions"><button class="btn btn-accent btn-lg" type="submit">@(r == null ? "Set up recurring task" : "Save changes")</button></div>
-        }
+        <div class="moda-dialog-foot">
+            <a class="btn" href="/portal/recurring">Cancel</a>
+            @if (may)
+            {
+                <button class="btn btn-accent btn-lg" type="submit">@(r == null ? "Set up recurring task" : "Save changes")</button>
+            }
+        </div>
     </form>
 
     @if (r != null && may)
@@ -137,6 +145,8 @@
             </table>
         }
     }
+        </div>
+    </div>
 </div></section>
 
 <script>

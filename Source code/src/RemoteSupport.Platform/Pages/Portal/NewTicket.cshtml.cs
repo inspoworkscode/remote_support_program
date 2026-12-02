@@ -177,6 +177,6 @@ public sealed class NewTicketModel : PortalPage
             (People.Count == 0 ? " (unassigned)" : $", assigned to {Assignees.Say(Assignees.Parse(AssignTo))}") +
             (appointment.HasValue ? $". Appointment {appointment.Value.Local():yyyy-MM-dd HH:mm}" : "") + ".", true, automatic: true);
 
-        return Redirect(PortalAddresses.Ticket(ticket.Number));
+        return Redirect("/portal/tickets");
     }
 }

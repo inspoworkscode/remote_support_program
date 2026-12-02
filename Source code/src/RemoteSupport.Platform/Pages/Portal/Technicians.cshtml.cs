@@ -204,4 +204,35 @@ public sealed class TechniciansModel : PortalPage
         var target = (await Tenants.TechniciansAsync(TenantId)).FirstOrDefault(x => x.Email == (email ?? "").Trim().ToLowerInvariant());
         return target is { IsOwner: true } && !CanChangeOwner;
     }
+
+    public async Task<IActionResult> OnGetPersonAsync(int id)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        List = await Tenants.TechniciansAsync(TenantId);
+        var x = List.FirstOrDefault(t => t.Id == id);
+        if (x == null) return NotFound();
+        var myEmail = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+        bool mayEdit = !x.IsOwner || CanChangeOwner;
+        bool lastOwner = LastOwner(x);
+        bool canRemove = x.Email != myEmail && (!x.IsOwner || (CanChangeOwner && !lastOwner));
+        return new JsonResult(new
+        {
+            id = x.Id,
+            displayName = x.DisplayName,
+            email = x.Email,
+            roleLabel = x.RoleLabel,
+            isOwner = x.IsOwner,
+            isTechnician = x.Role.Has(TenantRole.Technician),
+            isSupervisor = x.Role.Has(TenantRole.Admin),
+            isOffice = x.Role.Has(TenantRole.Billing),
+            lastSignIn = x.AwaitingSetup ? "—" : x.LastLoginUtc.Local()?.ToString("yyyy-MM-dd HH:mm") ?? "never",
+            twoFactor = x.AwaitingSetup ? "Invited — not set up" : x.HasTwoFactor ? "On" : "At next sign-in",
+            awaitingSetup = x.AwaitingSetup,
+            hasTwoFactor = x.HasTwoFactor,
+            mayEdit,
+            lastOwner,
+            canChangeOwner = CanChangeOwner,
+            canRemove
+        });
+    }
 }

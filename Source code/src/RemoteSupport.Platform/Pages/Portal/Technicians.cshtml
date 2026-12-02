@@ -10,8 +10,18 @@
     var myEmail = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
 }
 <section class="portal"><div class="wrap">
-    <h1>People <span class="pill pill-muted" id="seatPill">@(!limited ? $"{bill.People} seats in use · not limited" : extraAllowed ? $"{bill.People} of {Model.Most} seats in use · {bill.Included} in your package" : $"{bill.People} of {bill.Included} seats in use")</span></h1>
-    <p class="muted">Tick every role a person does — one person can be a technician, a supervisor and the office administrator, and still uses one seat. Everybody uses a seat: technicians, supervisors and office administrators. One owner on their own is free; an owner who ticks another box as well, and every further owner, uses a seat. Only an owner can make somebody an owner, and there is always at least one. Technicians and supervisors work in the desktop console; office administrators on this website only.@if (limited && extraAllowed) {<text> Your package has @bill.Included seats, and we have allowed you up to @Model.Most; each person beyond @bill.Included is @extraSeat a month@(Model.Tenant.Pilot ? ", invoiced by us" : "").</text>} else if (limited) {<text> A company has @bill.Included seats; more are on request — an owner can ask on the <a href="/portal/billing#moreSeats">Billing</a> page.</text>}</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>People <span class="pill pill-muted" id="seatPill">@(!limited ? $"{bill.People} seats in use · not limited" : extraAllowed ? $"{bill.People} of {Model.Most} seats in use · {bill.Included} in your package" : $"{bill.People} of {bill.Included} seats in use")</span></h1>
+            <p class="page-head-sub">Tick every role a person does — one person can be a technician, a supervisor and the office administrator, and still uses one seat. Technicians and supervisors work in the desktop console; office administrators on this website only.@if (limited && extraAllowed) {<text> Your package has @bill.Included seats, and we have allowed you up to @Model.Most; each person beyond @bill.Included is @extraSeat a month@(Model.Tenant.Pilot ? ", invoiced by us" : "").</text>} else if (limited) {<text> A company has @bill.Included seats; more are on request — an owner can ask on the <a href="/portal/billing#moreSeats">Billing</a> page.</text>}</p>
+        </div>
+        <div class="page-actions">
+            <button type="button" class="btn btn-accent" onclick="openPersonNew()">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                New person
+            </button>
+        </div>
+    </div>
     @if (Model.Asking is { } q)
     {
         var after = q.Rise.After;
@@ -48,125 +58,232 @@
         </div>
     }
     @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
-    <div class="people-grid">
+    <div class="card" style="padding:0">
+        <div class="card-head" style="padding:14px 18px;margin-bottom:0">
+            <div>
+                <h3 style="margin:0;font-size:17px">People List</h3>
+                <p class="muted" style="font-size:12px;margin:2px 0 0">Manage team members, roles, and two-factor access</p>
+            </div>
+        </div>
         <div class="table-scroll">
-            <table>
-                <tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Two-factor</th><th></th></tr>
+            <table style="border:0;border-radius:0;box-shadow:none">
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Two-factor</th><th style="text-align:right">Actions</th></tr>
                 @foreach (var x in Model.List)
                 {
                     var mayEdit = !x.IsOwner || Model.CanChangeOwner;
                     <tr>
-                        <td>@x.DisplayName</td>
+                        <td><strong>@x.DisplayName</strong></td>
                         <td>@x.Email</td>
-                        <td class="roles-cell">
-                            @if (!mayEdit)
-                            {
-                                <span>@x.RoleLabel</span>
-                            }
-                            else
-                            {
-                                <form method="post" asp-page-handler="Role" class="people roles-row">
-                                    <input type="hidden" name="email" value="@x.Email">
-                                    @* Several owners (2026-10-08): only an owner sees the Owner box, and the last owner's is locked on. *@
-                                    @if (x.IsOwner && Model.LastOwner(x))
-                                    {
-                                        <input type="hidden" name="role" value="owner">
-                                        <label class="person locked" title="A company always has at least one owner. Make somebody else an owner first."><input type="checkbox" checked disabled> Owner</label>
-                                    }
-                                    else if (Model.CanChangeOwner)
-                                    {
-                                        <label class="person" title="Billing, prices and the people. One owner on their own is free; every other owner uses a seat."><input type="checkbox" name="role" value="owner" checked="@x.IsOwner"> Owner</label>
-                                    }
-                                    @foreach (var (box, label) in TenantRoles.Boxes.Where(b => b.box != TenantRole.Owner))
-                                    {
-                                        <label class="person"><input type="checkbox" name="role" value="@TechniciansModel.ValueOf(box)" checked="@x.Role.Has(box)"> @label</label>
-                                    }
-                                    <button class="btn btn-sm">Save</button>
-                                </form>
-                            }
-                        </td>
+                        <td><span class="pill pill-muted">@x.RoleLabel</span></td>
                         <td>@(x.AwaitingSetup ? "—" : x.LastLoginUtc.Local()?.ToString("yyyy-MM-dd HH:mm") ?? "never")</td>
                         <td>
-                            @* Set up at their next sign-in if not yet — nobody gets in without it. *@
                             @if (x.AwaitingSetup) { <span class="pill pill-warn" title="They have been sent an invitation and have not used it yet">Invited — not set up</span> }
                             else if (x.HasTwoFactor) { <span class="pill pill-ok" title="Since @x.TotpEnabledUtc.Local()?.ToString("yyyy-MM-dd")">On</span> }
                             else { <span class="pill pill-muted" title="They will be asked to set it up when they next sign in">At next sign-in</span> }
                         </td>
-                        <td class="people-actions">
-                            @if (mayEdit && x.AwaitingSetup)
-                            {
-                                <form method="post" asp-page-handler="Invite" class="inline">
-                                    <input type="hidden" name="email" value="@x.Email">
-                                    <button class="btn btn-sm" title="A fresh invitation; the earlier link stops working">Resend invitation</button>
-                                </form>
-                            }
-                            else if (mayEdit)
-                            {
-                                <form method="post" asp-page-handler="SendReset" class="inline" onsubmit="return confirm('Email @x.DisplayName a link to choose a new password?')">
-                                    <input type="hidden" name="email" value="@x.Email">
-                                    <button class="btn btn-sm" title="They are emailed a link to choose a new password. Nobody else ever knows it.">Send reset link</button>
-                                </form>
-                                <form method="post" asp-page-handler="SignOut" class="inline" onsubmit="return confirm('Sign @x.DisplayName out of every console, session and browser?')">
-                                    <input type="hidden" name="email" value="@x.Email">
-                                    <button class="btn btn-sm" title="Out of every console, session and browser, now">Sign out</button>
-                                </form>
-                                @if (x.HasTwoFactor)
+                        <td class="t-go">
+                            <div class="t-go-actions">
+                                <button type="button" class="btn btn-sm" onclick="openPersonView(@x.Id)">View</button>
+                                @if (mayEdit)
                                 {
-                                    <form method="post" asp-page-handler="ResetTwoFactor" class="inline" onsubmit="return confirm('Reset @x.DisplayName\'s two-factor sign-in? Use this when they have lost their phone. They will set up their authenticator again at their next sign-in.')">
-                                        <input type="hidden" name="email" value="@x.Email">
-                                        <button class="btn btn-sm" title="Lost phone: they set up their authenticator again at their next sign-in">Reset two-factor</button>
-                                    </form>
+                                    <button type="button" class="btn btn-sm btn-accent" onclick="openPersonEdit(@x.Id)">Edit</button>
                                 }
-                            }
-                            @if (x.Email != myEmail && (!x.IsOwner || (Model.CanChangeOwner && !Model.LastOwner(x))))
-                            {
-                                <form method="post" asp-page-handler="Remove" class="inline" onsubmit="return confirm('Remove @x.DisplayName?')">
-                                    <input type="hidden" name="email" value="@x.Email">
-                                    <button class="btn btn-sm btn-danger">Remove</button>
-                                </form>
-                            }
+                            </div>
                         </td>
                     </tr>
                 }
             </table>
         </div>
-        <div class="card form">
-            <h3>Add a person</h3>
+    </div>
+</div></section>
+
+<dialog id="personModal" class="moda-dialog moda-dialog-lg" aria-labelledby="pmTitle">
+    <div class="moda-dialog-head">
+        <div>
+            <h3 id="pmTitle">New person</h3>
+            <p class="muted" id="pmSub" style="font-size:12.5px;margin:2px 0 0"></p>
+        </div>
+        <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closePersonModal()">&times;</button>
+    </div>
+    <div class="moda-dialog-body">
+        <div id="pmError" class="alert alert-bad" style="display:none"></div>
+
+        @* 1. New Person *@
+        <div id="pmNew" style="display:none">
             @if (Model.Full)
             {
-                @* Five seats, or what we allowed (2026-10-25). The service refuses anyway; the page says so before anybody types. *@
                 <div class="alert alert-warn" id="seatsLimit">All @Model.Most seats your company may have are in use. To add somebody, first remove a person who has left, or untick the boxes of somebody who no longer needs a seat — or
                     @(Permissions.CanAcceptPrice(Model.MyRole) ? Html.Raw("<a href=\"/portal/billing#moreSeats\">ask us for more seats</a>.") : "ask an owner to ask us for more seats.")</div>
+                <div class="moda-dialog-foot"><button type="button" class="btn" onclick="closePersonModal()">Close</button></div>
             }
             else
             {
-            <form method="post" asp-page-handler="Add">
-                <label>Full name</label><input name="name" required>
-                <label>Email (their login)</label><input name="email" type="email" required>
-                <p class="muted" style="font-size:13px;margin:4px 0 10px">They are emailed an invitation to choose their own password and set up two-factor sign-in — with the console download link if they have a seat.</p>
-                <label class="people-label">Roles — tick every one that applies</label>
-                <div class="people" id="addRoles" onchange="roleHelp()">
-                    <label class="person" title="Works on machines in the desktop console"><input type="checkbox" name="role" value="technician" checked> Technician</label>
-                    <label class="person" title="The console, and runs the company on this website"><input type="checkbox" name="role" value="supervisor"> Supervisor</label>
-                    <label class="person" title="Books jobs in, quotes and invoices, on this website"><input type="checkbox" name="role" value="office"> Office administrator</label>
-                    @if (Model.CanChangeOwner)
+                <form method="post" asp-page-handler="Add" class="form" id="pmAddForm">
+                    <label>Full name</label><input name="name" id="pnName" required>
+                    <label>Email (their login)</label><input name="email" type="email" required>
+                    <p class="muted" style="font-size:13px;margin:4px 0 10px">They are emailed an invitation to choose their own password and set up two-factor sign-in — with the console download link if they have a seat.</p>
+                    <label class="people-label">Roles — tick every one that applies</label>
+                    <div class="people" id="addRoles" onchange="roleHelp()">
+                        <label class="person" title="Works on machines in the desktop console"><input type="checkbox" name="role" value="technician" checked> Technician</label>
+                        <label class="person" title="The console, and runs the company on this website"><input type="checkbox" name="role" value="supervisor"> Supervisor</label>
+                        <label class="person" title="Books jobs in, quotes and invoices, on this website"><input type="checkbox" name="role" value="office"> Office administrator</label>
+                        @if (Model.CanChangeOwner)
+                        {
+                            <label class="person" title="Billing, prices and the people, like you"><input type="checkbox" name="role" value="owner"> Owner</label>
+                        }
+                    </div>
+                    <p class="muted" id="roleHelp" style="font-size:13px;margin-top:8px">Works on machines in the console. Uses one seat.</p>
+                    @if (!Model.Full && limited && !bill.NotBilled && bill.People >= bill.Included)
                     {
-                        @* Several owners (2026-10-08): only an owner adds another. *@
-                        <label class="person" title="Billing, prices and the people, like you"><input type="checkbox" name="role" value="owner"> Owner</label>
+                        <div class="alert alert-warn" id="seatsFull" style="margin-top:10px">All @bill.Included seats in your package are in use. Each person you add now costs @extraSeat a month more.</div>
                     }
-                </div>
-                <p class="muted" id="roleHelp" style="font-size:13px;margin-top:8px">Works on machines in the console. Uses one seat.</p>
-                <div class="actions"><button class="btn btn-accent" type="submit">Add person</button></div>
-            </form>
-            }
-            @if (!Model.Full && limited && !bill.NotBilled && bill.People >= bill.Included)
-            {
-                <div class="alert alert-warn" id="seatsFull">All @bill.Included seats in your package are in use. Each person you add now costs @extraSeat a month more —
-                    @(Permissions.CanAcceptPrice(Model.MyRole) ? "you will see the new price and be asked to agree before anybody is added." : "only an owner can agree to that, so ask them to add the person.")</div>
+                    <div class="moda-dialog-foot">
+                        <button type="button" class="btn" onclick="closePersonModal()">Cancel</button>
+                        <button class="btn btn-accent btn-lg" type="submit">Add person</button>
+                    </div>
+                </form>
             }
         </div>
+
+        @* 2. View Person *@
+        <div id="pmView" style="display:none">
+            <div class="task-view-grid">
+                <div class="task-view-item"><label>Name</label><div id="pvName">—</div></div>
+                <div class="task-view-item"><label>Email</label><div id="pvEmail">—</div></div>
+                <div class="task-view-item"><label>Roles</label><div id="pvRoles">—</div></div>
+                <div class="task-view-item"><label>Last sign-in</label><div id="pvLast">—</div></div>
+                <div class="task-view-item"><label>Two-factor</label><div id="pv2fa">—</div></div>
+            </div>
+            <div id="pvActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                <form method="post" asp-page-handler="Invite" class="inline" id="pvInviteForm" style="display:none">
+                    <input type="hidden" name="email" id="pvInviteEmail">
+                    <button class="btn btn-sm" type="submit">Resend invitation</button>
+                </form>
+                <form method="post" asp-page-handler="SendReset" class="inline" id="pvResetForm" style="display:none">
+                    <input type="hidden" name="email" id="pvResetEmail">
+                    <button class="btn btn-sm" type="submit">Send reset link</button>
+                </form>
+                <form method="post" asp-page-handler="SignOut" class="inline" id="pvSignOutForm" style="display:none">
+                    <input type="hidden" name="email" id="pvSignOutEmail">
+                    <button class="btn btn-sm" type="submit">Sign out everywhere</button>
+                </form>
+                <form method="post" asp-page-handler="ResetTwoFactor" class="inline" id="pvReset2faForm" style="display:none">
+                    <input type="hidden" name="email" id="pvReset2faEmail">
+                    <button class="btn btn-sm" type="submit">Reset two-factor</button>
+                </form>
+            </div>
+            <div class="moda-dialog-foot">
+                <button type="button" class="btn" onclick="closePersonModal()">Close</button>
+                <button type="button" class="btn btn-accent" id="pvEditBtn" onclick="openPersonEdit(window._pmCurrentId)">Edit</button>
+            </div>
+        </div>
+
+        @* 3. Edit Person *@
+        <div id="pmEdit" style="display:none">
+            <form method="post" asp-page-handler="Role" class="form" id="pmEditForm">
+                <input type="hidden" name="email" id="peEmailInput">
+                <div class="task-view-grid" style="margin-bottom:12px">
+                    <div class="task-view-item"><label>Name</label><div id="peName">—</div></div>
+                    <div class="task-view-item"><label>Email</label><div id="peEmail">—</div></div>
+                </div>
+                <label class="people-label">Roles — tick every one that applies</label>
+                <div class="people" id="peRoles">
+                    <label class="person" id="peOwnerWrap" style="display:none"><input type="checkbox" name="role" value="owner" id="peOwner"> Owner</label>
+                    <input type="hidden" name="role" value="owner" id="peOwnerLocked" disabled>
+                    <label class="person"><input type="checkbox" name="role" value="technician" id="peTech"> Technician</label>
+                    <label class="person"><input type="checkbox" name="role" value="supervisor" id="peSup"> Supervisor</label>
+                    <label class="person"><input type="checkbox" name="role" value="office" id="peOffice"> Office administrator</label>
+                </div>
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="closePersonModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit">Save roles</button>
+                </div>
+            </form>
+            <form method="post" asp-page-handler="Remove" id="pmRemoveForm" style="display:none;margin-top:10px" onsubmit="return confirm('Remove this person?')">
+                <input type="hidden" name="email" id="peRemoveEmail">
+                <button class="btn btn-sm btn-danger" type="submit">Remove person</button>
+            </form>
+        </div>
     </div>
-</div></section>
+</dialog>
+
+<script>
+const pmDlg = document.getElementById('personModal');
+function closePersonModal(){ if (pmDlg.open) pmDlg.close(); }
+pmDlg.addEventListener('click', function(e){ if (e.target === pmDlg) closePersonModal(); });
+function pmShow(panel, title, sub){
+  ['pmNew','pmView','pmEdit'].forEach(id => document.getElementById(id).style.display = id === panel ? 'block' : 'none');
+  document.getElementById('pmTitle').textContent = title;
+  document.getElementById('pmSub').textContent = sub || '';
+  const err = document.getElementById('pmError'); err.style.display = 'none'; err.textContent = '';
+  if (!pmDlg.open) pmDlg.showModal();
+}
+function openPersonNew(){
+  pmShow('pmNew', 'New person', 'Invite a team member and choose their roles');
+  if (typeof roleHelp === 'function') roleHelp();
+  const n = document.getElementById('pnName'); if (n) setTimeout(() => n.focus(), 30);
+}
+async function pmFetch(id){
+  const res = await fetch('/portal/technicians?handler=Person&id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error('Could not load person details.');
+  return await res.json();
+}
+async function openPersonView(id){
+  window._pmCurrentId = id;
+  pmShow('pmView', 'Person details', 'Loading…');
+  try {
+    const p = await pmFetch(id);
+    document.getElementById('pmTitle').textContent = p.displayName;
+    document.getElementById('pmSub').textContent = p.email;
+    document.getElementById('pvName').textContent = p.displayName;
+    document.getElementById('pvEmail').textContent = p.email;
+    document.getElementById('pvRoles').textContent = p.roleLabel;
+    document.getElementById('pvLast').textContent = p.lastSignIn;
+    document.getElementById('pv2fa').textContent = p.twoFactor;
+    document.getElementById('pvInviteEmail').value = p.email;
+    document.getElementById('pvResetEmail').value = p.email;
+    document.getElementById('pvSignOutEmail').value = p.email;
+    document.getElementById('pvReset2faEmail').value = p.email;
+    document.getElementById('pvInviteForm').style.display = (p.mayEdit && p.awaitingSetup) ? '' : 'none';
+    document.getElementById('pvResetForm').style.display = (p.mayEdit && !p.awaitingSetup) ? '' : 'none';
+    document.getElementById('pvSignOutForm').style.display = (p.mayEdit && !p.awaitingSetup) ? '' : 'none';
+    document.getElementById('pvReset2faForm').style.display = (p.mayEdit && !p.awaitingSetup && p.hasTwoFactor) ? '' : 'none';
+    document.getElementById('pvEditBtn').style.display = p.mayEdit ? '' : 'none';
+  } catch (e) {
+    const err = document.getElementById('pmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function openPersonEdit(id){
+  window._pmCurrentId = id;
+  pmShow('pmEdit', 'Edit person', 'Loading…');
+  try {
+    const p = await pmFetch(id);
+    document.getElementById('pmTitle').textContent = 'Edit: ' + p.displayName;
+    document.getElementById('pmSub').textContent = 'Update roles and permissions';
+    document.getElementById('peName').textContent = p.displayName;
+    document.getElementById('peEmail').textContent = p.email;
+    document.getElementById('peEmailInput').value = p.email;
+    document.getElementById('peRemoveEmail').value = p.email;
+    document.getElementById('peTech').checked = !!p.isTechnician;
+    document.getElementById('peSup').checked = !!p.isSupervisor;
+    document.getElementById('peOffice').checked = !!p.isOffice;
+
+    const ownerWrap = document.getElementById('peOwnerWrap');
+    const ownerCb = document.getElementById('peOwner');
+    const ownerLocked = document.getElementById('peOwnerLocked');
+    if (p.isOwner && p.lastOwner) {
+      ownerWrap.style.display = ''; ownerCb.checked = true; ownerCb.disabled = true; ownerLocked.disabled = false;
+    } else if (p.canChangeOwner) {
+      ownerWrap.style.display = ''; ownerCb.checked = !!p.isOwner; ownerCb.disabled = false; ownerLocked.disabled = true;
+    } else {
+      ownerWrap.style.display = 'none'; ownerCb.checked = false; ownerCb.disabled = true; ownerLocked.disabled = true;
+    }
+    document.getElementById('pmRemoveForm').style.display = p.canRemove ? 'block' : 'none';
+  } catch (e) {
+    const err = document.getElementById('pmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+</script>
 <script>
 // One seat per person, however many boxes — every box takes one (2026-10-05); ONE owner on their own is
 // free, and every other owner on their own uses a seat (2026-10-08).

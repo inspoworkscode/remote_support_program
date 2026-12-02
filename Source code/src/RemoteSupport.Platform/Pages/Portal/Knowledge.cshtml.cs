@@ -208,4 +208,40 @@ public sealed class KnowledgeModel : PortalPage
     public static string Meta(KnowledgeBaseService.Listed l) =>
         $"{(l.Article.Version > 1 ? "Updated" : "Written")} by {l.Article.UpdatedBy} on {l.Article.UpdatedUtc.Local():d MMM yyyy}"
         + (l.Article.FromTicketNumber > 0 ? $" · from ticket #{l.Article.FromTicketNumber}" : "");
+
+    public async Task<IActionResult> OnGetArticleAsync(int id)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        var a = await _kb.GetAsync(TenantId, id);
+        if (a == null) return NotFound();
+        Folders = await _kb.AllFoldersAsync(TenantId);
+        var where = WhereIs(a);
+        return new JsonResult(new
+        {
+            id = a.Id,
+            number = a.Number,
+            title = a.Title,
+            body = a.Body,
+            version = a.Version,
+            clientId = a.ClientId ?? 0,
+            folderId = a.FolderId ?? 0,
+            where = where.Length > 0 ? where : "General",
+            author = a.UpdatedBy,
+            updated = a.UpdatedUtc.Local().ToString("d MMM yyyy HH:mm"),
+            canWrite = CanWrite,
+            articleUrl = PortalAddresses.Article(a.Number),
+            editUrl = $"/portal/kb/edit/{a.Number}"
+        });
+    }
+
+    public async Task<IActionResult> OnPostEditAsync(int id, int version, string title, string? body)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        var existing = await _kb.GetAsync(TenantId, id);
+        if (existing == null) return NotFound();
+        var (saved, err) = await _kb.SaveAsync(TenantId, id, version, title, body, existing.ClientId, existing.FolderId,
+            Me.Length > 0 ? Me : "Office", MyRole);
+        if (saved == null) return BadRequest(new { error = err });
+        return new JsonResult(new { ok = true });
+    }
 }

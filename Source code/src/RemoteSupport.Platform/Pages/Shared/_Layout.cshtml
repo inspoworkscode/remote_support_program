@@ -126,7 +126,7 @@
     }
     @await RenderSectionAsync("Head", required: false)
 </head>
-<body class="section-@(section)@(appNav ? " has-side" : "")">
+<body class="section-@(section)@(appNav ? " has-side" : "")@(hideChrome ? " no-chrome" : "")">
 @if (appNav)
 {
     <script>(function () { try { if (localStorage.getItem('rsp-side') === 'collapsed') document.body.classList.add('side-collapsed'); } catch (e) { } })();</script>
@@ -338,6 +338,8 @@
         </div>
     </aside>
 }
+@if (!hideChrome)
+{
 <header class="top">
     <div class="wrap nav">
         @if (appNav)
@@ -369,7 +371,7 @@
             <div class="app-tools">
                 @if (section == "portal" && !freeTenant)
                 {
-                    <a class="head-action-pill" href="/portal/tickets/new" title="Create a new ticket">
+                    <a class="head-action-pill" href="/portal/tickets/new" title="Create a new ticket" onclick="if(window.openNewTaskModal){window.openNewTaskModal();return false;}">
                         <span class="head-pulse" aria-hidden="true"></span>
                         <span>+ New ticket</span>
                     </a>
@@ -722,6 +724,7 @@
         </script>
     </div>
 </header>
+}
 <main>
     @if (reviewAsk > 0 && Context.Request.Path != "/portal/review")
     {

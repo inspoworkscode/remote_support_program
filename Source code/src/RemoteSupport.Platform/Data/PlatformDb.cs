@@ -18,8 +18,8 @@ public sealed class Tenant
     public string ProductName { get; set; } = "Remote Support";
     public string SupportEmail { get; set; } = "";
     public string SupportPhone { get; set; } = "";
-    public string PrimaryColor { get; set; } = "#1F4E79";
-    public string AccentColor { get; set; } = "#2E9BFF";
+    public string PrimaryColor { get; set; } = "#F3E8FF";
+    public string AccentColor { get; set; } = "#EDE9FE";
     public string WelcomeText { get; set; } = "Need help? Click Request Support and one of our technicians will connect with you.";
 
     /// <summary>

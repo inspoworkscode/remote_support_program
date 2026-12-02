@@ -30,10 +30,10 @@
             </a>
             @if (Model.WorksTickets)
             {
-                <a class="btn btn-accent" href="/portal/tickets/new">
+                <button type="button" class="btn btn-accent" onclick="openNewTaskModal()">
                     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     New ticket
-                </a>
+                </button>
             }
         </div>
     </div>
@@ -126,10 +126,10 @@
                 <p class="empty-sub">No tickets match this filter. Create a new ticket or clear your current filter criteria.</p>
                 @if (Model.WorksTickets)
                 {
-                    <a class="btn btn-accent" href="/portal/tickets/new">
+                    <button type="button" class="btn btn-accent" onclick="openNewTaskModal()">
                         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                         Create Ticket
-                    </a>
+                    </button>
                 }
             </div>
         </div>
@@ -165,6 +165,464 @@
     }
 </div></section>
 
+@{
+    var todayStr = RemoteSupport.Platform.Services.CompanyClock.Now.ToString("yyyy-MM-dd");
+    string[] dayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+    int todayBit = 1 << (int)RemoteSupport.Platform.Services.CompanyClock.Now.DayOfWeek;
+    int todayDay = RemoteSupport.Platform.Services.CompanyClock.Now.Day;
+}
+<dialog class="moda-dialog moda-dialog-lg" id="taskModal" aria-labelledby="tmTitle">
+    <div class="moda-dialog-head">
+        <div>
+            <h3 id="tmTitle">New ticket</h3>
+            <p class="muted" id="tmSub" style="font-size:12.5px;margin:2px 0 0"></p>
+        </div>
+        <button type="button" class="moda-dialog-close" onclick="closeTaskModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="moda-dialog-body">
+        <div id="tmError" class="alert alert-bad" style="display:none"></div>
+
+        @* 1. New Task *@
+        <div id="tmNew" style="display:none">
+            <form method="post" action="/portal/tickets/new" class="form" id="tmNewForm">
+                @Html.AntiForgeryToken()
+                <h3>Type of job</h3>
+                <div class="cat-pick" role="radiogroup" aria-label="Type of job">
+                    @foreach (var v in Model.CategoryOrder)
+                    {
+                        var (fill, onDark) = RemoteSupport.Shared.TicketSummary.CategoryColors[v];
+                        <button type="button" class="@(v == 4 ? "on" : "")" data-cat="@v" onclick="tmPickCat(@v)"
+                                role="radio" aria-checked="@(v == 4 ? "true" : "false")"
+                                style="--c:@fill;--cd:@onDark">@Model.CategoryNames[v]@(v == 5 ? "…" : "")</button>
+                    }
+                </div>
+                <input type="hidden" name="Category" id="tmCategory" value="4">
+
+                <h3 style="margin-top:18px">Client</h3>
+                <label>Search or type a new client name <span id="tmClientOpt" class="muted" style="font-weight:400">— optional for a General ticket</span></label>
+                <input name="ClientName" id="tmClientName" autocomplete="off" placeholder="Start typing — matches appear below" oninput="tmLookup()">
+                <input type="hidden" name="ClientId" id="tmClientId" value="0">
+                <div id="tmMatches" style="margin-top:6px"></div>
+                <div id="tmNewClient" style="display:none;margin-top:10px;padding:12px;border:1px dashed var(--purple);border-radius:12px">
+                    <p class="muted" style="margin:0 0 8px"><strong>New client</strong> — no existing match selected, so this will be created.</p>
+                    <div class="row">
+                        <div><label>Phone</label><input name="NewClientPhone"></div>
+                        <div><label>Email</label><input name="NewClientEmail" type="email"></div>
+                    </div>
+                    <label>Address</label><input name="NewClientAddress">
+                </div>
+
+                <h3 style="margin-top:18px">The job</h3>
+                <label>Subject</label><input name="Subject" id="tmNewSubject" required>
+                <label>Description / fault reported</label><textarea name="Description" rows="3"></textarea>
+                <div class="row">
+                    <div>
+                        <label>Priority</label>
+                        <select name="Priority">
+                            @for (int i = 0; i < 4; i++) { <option value="@i" selected="@(i == 1)">@RemoteSupport.Shared.TicketSummary.PriorityNames[i]</option> }
+                        </select>
+                    </div>
+                    <div><label>Due date <span class="muted" style="font-weight:400">(optional)</span></label><input name="DueDate" type="date" min="@todayStr"></div>
+                </div>
+                <div id="tmPeopleBox"><partial name="_People" model='PeoplePicker.ForNew(string.Empty, Model.Technicians, "People on this job")' /></div>
+                <p id="tmAssignReq" class="muted" style="display:none;margin:4px 0 0">A workshop machine is booked in to at least one named technician.</p>
+
+                <div id="tmCallout" style="display:none">
+                    <h3 style="margin-top:18px">Call out</h3>
+                    <label>Site address</label><textarea name="SiteAddress" rows="2"></textarea>
+                    <div class="row">
+                        <div><label>Appointment date</label><input name="AppointmentDate" type="date"></div>
+                        <div><label>Appointment time</label><input name="AppointmentTime" type="time"></div>
+                    </div>
+                </div>
+
+                <div id="tmWorkshop" style="display:none">
+                    <h3 style="margin-top:18px">Workshop booking</h3>
+                    <div class="row">
+                        <div><label>Make</label><input name="AssetMake"></div>
+                        <div><label>Model</label><input name="AssetModel"></div>
+                    </div>
+                    <label>Serial number</label><input name="AssetSerial">
+                    <label>Accessories supplied (charger, bag, cables…)</label><textarea name="Accessories" rows="2"></textarea>
+                    <label><input type="checkbox" name="DevicePasswordProtected" value="true" id="tmPwChk" onchange="document.getElementById('tmPwBox').style.display=this.checked?'block':'none'" style="width:auto"> Machine is password protected</label>
+                    <div id="tmPwBox" style="display:none">
+                        <label>Device password</label><input name="DevicePassword" autocomplete="new-password">
+                    </div>
+                    <input type="hidden" name="StageId" id="tmStageId" value="@Model.StageId">
+                    <h3 style="margin-top:16px">Photos of the machine as it arrived@(Model.PhotosRequired == 0 ? " (optional)" : "") <span class="pill pill-warn" id="tmPhotoCount">0 of @Model.PhotosRequired</span></h3>
+                    <input type="file" id="tmPhotoPick" accept="image/*" multiple capture="environment" onchange="tmUploadPhotos()" style="padding:8px 0">
+                    <div id="tmPhotoList" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"></div>
+                    <p class="muted" id="tmPhotoNote" style="font-size:13px;margin-top:6px"></p>
+                </div>
+
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="closeTaskModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit">Create ticket</button>
+                </div>
+            </form>
+        </div>
+
+        @* 2. Recurring Task *@
+        <div id="tmRec" style="display:none">
+            <form method="post" action="/portal/r/new?handler=Save" class="form" id="tmRecForm">
+                @Html.AntiForgeryToken()
+                <h3>The task</h3>
+                <label>Subject</label><input name="Subject" required placeholder="e.g. Monthly backup check — Smith &amp; Co">
+                <label>What needs doing</label><textarea name="Details" rows="3"></textarea>
+                <div class="row">
+                    <div>
+                        <label>Type of task</label>
+                        <select name="Kind" id="tmRecKind" onchange="tmRecKindPicked()">
+                            @foreach (var k in Model.Kinds) { <option value="@k">@k</option> }
+                            <option value="__new">New type…</option>
+                        </select>
+                        <input name="NewKind" id="tmRecNewKind" placeholder="Name the new type" style="margin-top:6px;display:none">
+                    </div>
+                    <div>
+                        <label>Priority</label>
+                        <select name="Priority">
+                            @for (int i = 0; i < 4; i++) { <option value="@i" selected="@(i == 1)">@RemoteSupport.Shared.TicketSummary.PriorityNames[i]</option> }
+                        </select>
+                    </div>
+                </div>
+                <label>Client <span class="muted" style="font-weight:400">— optional</span></label>
+                <div class="cpick" data-mode="id">
+                    <input type="hidden" name="ClientId" id="tmRecClientId" value="0">
+                    <input class="cpick-in" id="tmRecClientLabel" autocomplete="off" placeholder="Start typing a client's name">
+                    <div class="cpick-list" hidden></div>
+                </div>
+                <div style="margin-top:12px"><partial name="_People" model='new PeoplePicker(Model.Me, Model.Everyone, Model.Me, true, true, true, "Who it goes to")' /></div>
+
+                <h3 style="margin-top:18px">How often</h3>
+                <div class="toggle" id="tmRecToggle" style="flex-wrap:wrap;border-radius:18px">
+                    @foreach (var (v, label) in new[] { (0, "Daily"), (1, "Weekly"), (2, "Monthly") })
+                    {
+                        <button type="button" class="@(v == 1 ? "on" : "")" data-rep="@v" onclick="tmPickRepeats(@v)">@label</button>
+                    }
+                </div>
+                <input type="hidden" name="Repeats" id="tmRecRepeats" value="1">
+                <div id="tmRep0" style="display:none;margin-top:10px">
+                    <label style="font-weight:400"><input type="checkbox" name="WeekdaysOnly" value="true" style="width:auto"> Weekdays only (Monday to Friday)</label>
+                </div>
+                <div id="tmRep1" style="display:block;margin-top:10px">
+                    <label>On</label>
+                    <div class="people">
+                        @for (int i = 0; i < 7; i++)
+                        {
+                            int bit = 1 << (int)RemoteSupport.Platform.Services.RecurringTaskService.Week[i];
+                            <label class="person"><input type="checkbox" name="Day" value="@bit" checked="@(bit == todayBit)"> @dayNames[i]</label>
+                        }
+                    </div>
+                </div>
+                <div id="tmRep2" style="display:none;margin-top:10px">
+                    <label>On the</label>
+                    <select name="MonthDay" style="max-width:260px">
+                        @for (int d = 1; d <= 31; d++)
+                        {
+                            var o = d + (d % 100 is 11 or 12 or 13 ? "th" : (d % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+                            <option value="@d" selected="@(d == todayDay)">@o@(d >= 29 ? " (or the last day)" : "")</option>
+                        }
+                        <option value="0">Last day of the month</option>
+                    </select>
+                </div>
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="openNewTaskModal()">&larr; Back to New ticket</button>
+                    <button type="button" class="btn" onclick="closeTaskModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit">Set up recurring task</button>
+                </div>
+            </form>
+        </div>
+
+        @* 3. View Task (Read-only) *@
+        <div id="tmView" style="display:none">
+            <div class="task-view-grid">
+                <div class="task-view-item"><label>Type</label><div id="tvType">—</div></div>
+                <div class="task-view-item"><label>Status</label><div id="tvStatus">—</div></div>
+                <div class="task-view-item"><label>Priority</label><div id="tvPriority">—</div></div>
+                <div class="task-view-item"><label>Client</label><div id="tvClient">—</div></div>
+                <div class="task-view-item"><label>Assigned to</label><div id="tvAssigned">—</div></div>
+                <div class="task-view-item"><label>Due date</label><div id="tvDue">—</div></div>
+                <div class="task-view-item"><label>Appointment</label><div id="tvAppt">—</div></div>
+                <div class="task-view-item"><label>Updated</label><div id="tvUpdated">—</div></div>
+            </div>
+            <div class="task-view-item" style="margin-bottom:14px">
+                <label>Subject</label>
+                <div id="tvSubject" style="font-size:15px">—</div>
+            </div>
+            <div class="task-view-item">
+                <label>Description</label>
+                <div class="task-view-box" id="tvDesc">—</div>
+            </div>
+            <div class="moda-dialog-foot">
+                <a class="btn" id="tvThreadLink" href="/portal/tickets" style="margin-right:auto">Open full thread</a>
+                <button type="button" class="btn" onclick="closeTaskModal()">Close</button>
+                <button type="button" class="btn btn-accent" id="tvEditBtn" onclick="openTaskEdit(window._tmCurrentId)">Edit</button>
+            </div>
+        </div>
+
+        @* 4. Edit Task *@
+        <div id="tmEdit" style="display:none">
+            <form class="form" id="tmEditForm" onsubmit="return submitTaskEdit(event)">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="teId">
+                <label>Subject</label>
+                <input name="subject" id="teSubject" required maxlength="@TicketService.SubjectMax">
+
+                <label>Type of job</label>
+                <div class="cat-pick" id="teCatPick" role="radiogroup" aria-label="Type of job">
+                    @foreach (var v in Model.CategoryOrder.Where(v => v != 5))
+                    {
+                        var (fill, onDark) = RemoteSupport.Shared.TicketSummary.CategoryColors[v];
+                        <button type="button" data-cat="@v" onclick="tePickCat(@v)"
+                                role="radio" aria-checked="false"
+                                style="--c:@fill;--cd:@onDark">@Model.CategoryNames[v]</button>
+                    }
+                </div>
+                <input type="hidden" name="category" id="teCategory">
+                <p class="muted" id="teClosedNote" style="display:none;font-size:12.5px;margin:6px 0 0">This job is closed, so its type, appointment, and due date stay as they are.</p>
+
+                <div class="row">
+                    <div>
+                        <label>Priority</label>
+                        <select name="priority" id="tePriority">
+                            @for (int i = 0; i < 4; i++) { <option value="@i">@RemoteSupport.Shared.TicketSummary.PriorityNames[i]</option> }
+                        </select>
+                    </div>
+                    <div id="teDueWrap">
+                        <label>Due date <span class="muted" style="font-weight:400">(optional)</span></label>
+                        <input type="hidden" name="dueShown" id="teDueShown" value="true">
+                        <input type="date" name="dueDate" id="teDueDate">
+                    </div>
+                </div>
+
+                <div id="teApptWrap" style="display:none">
+                    <label>Appointment</label>
+                    <input type="hidden" name="appointmentShown" id="teApptShown" value="false">
+                    <div class="row">
+                        <div><input type="date" name="appointmentDate" id="teApptDate"></div>
+                        <div><input type="time" name="appointmentTime" id="teApptTime"></div>
+                    </div>
+                </div>
+
+                <label>Description</label>
+                <textarea name="description" id="teDesc" rows="4"></textarea>
+
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="closeTaskModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit" id="teSaveBtn">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+<script src="/photos.js?v=@RemoteSupport.Platform.Services.BuildStamp.Value"></script>
+<script>
+const tmDlg = document.getElementById('taskModal');
+function tmShowPanel(which, title, sub){
+  ['tmNew','tmRec','tmView','tmEdit'].forEach(id => document.getElementById(id).style.display = id === which ? 'block' : 'none');
+  document.getElementById('tmTitle').textContent = title;
+  document.getElementById('tmSub').textContent = sub || '';
+  const err = document.getElementById('tmError');
+  err.style.display = 'none'; err.textContent = '';
+  if (!tmDlg.open) tmDlg.showModal();
+}
+function closeTaskModal(){ if (tmDlg.open) tmDlg.close(); }
+tmDlg.addEventListener('click', function(e){ if (e.target === tmDlg) closeTaskModal(); });
+
+function openNewTaskModal(){
+  tmShowPanel('tmNew', 'New ticket', 'Anyone in the office can raise a job and assign it to the right person.');
+  tmPickCat(4);
+  setTimeout(() => document.getElementById('tmNewSubject').focus(), 30);
+}
+function openRecurringModal(){
+  tmShowPanel('tmRec', 'New recurring task', 'Set it up once: a ticket opens for the people on it on the morning of every day it falls due.');
+  tmRecKindPicked();
+}
+
+function tmPickCat(i){
+  if (i == 5) { openRecurringModal(); return; }
+  document.getElementById('tmCategory').value = i;
+  document.querySelectorAll('#tmNew .cat-pick button').forEach(b => {
+    const on = b.dataset.cat == i; b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+  });
+  document.getElementById('tmCallout').style.display = (i == 3) ? 'block' : 'none';
+  document.getElementById('tmWorkshop').style.display = (i == 2) ? 'block' : 'none';
+  document.getElementById('tmAssignReq').style.display = (i == 2) ? 'block' : 'none';
+  document.getElementById('tmClientName').required = (i != 4);
+  document.getElementById('tmClientOpt').style.display = (i == 4) ? 'inline' : 'none';
+}
+
+document.getElementById('tmNewForm').addEventListener('submit', function(e){
+  if (document.getElementById('tmCategory').value == 2 && !document.querySelector('#tmPeopleBox input[name=people]:checked')) {
+    e.preventDefault();
+    const err = document.getElementById('tmError');
+    err.textContent = 'A workshop machine must be booked in to at least one named technician.';
+    err.style.display = 'block';
+  }
+});
+
+let tmTimer = null;
+function tmLookup(){
+  document.getElementById('tmClientId').value = '0';
+  clearTimeout(tmTimer);
+  tmTimer = setTimeout(async function(){
+    const term = document.getElementById('tmClientName').value.trim();
+    const box = document.getElementById('tmMatches');
+    if (term.length < 2) { box.innerHTML = ''; document.getElementById('tmNewClient').style.display = 'none'; return; }
+    try {
+      const res = await fetch('/api/portal/clients?term=' + encodeURIComponent(term));
+      const list = await res.json();
+      if (!list.length) { box.innerHTML = '<p class="muted" style="font-size:13px">No existing client matches — a new one will be created.</p>'; document.getElementById('tmNewClient').style.display = 'block'; return; }
+      box.innerHTML = list.map(c => '<button type="button" class="btn btn-sm" style="margin:3px 4px 0 0" onclick="tmChoose(' + c.id + ',' + JSON.stringify(c.name).replace(/"/g,'&quot;') + ')">' + c.display.replace(/</g,'&lt;') + '</button>').join('');
+      document.getElementById('tmNewClient').style.display = 'block';
+    } catch(e) { box.innerHTML = ''; }
+  }, 200);
+}
+function tmChoose(id, name){
+  document.getElementById('tmClientId').value = id;
+  document.getElementById('tmClientName').value = name;
+  document.getElementById('tmMatches').innerHTML = '<span class="pill pill-ok">Linked to existing client: ' + name.replace(/</g,'&lt;') + '</span>';
+  document.getElementById('tmNewClient').style.display = 'none';
+}
+
+const tmPhotosNeeded = @Model.PhotosRequired;
+let tmPhotosSoFar = 0;
+async function tmUploadPhotos(){
+  const input = document.getElementById('tmPhotoPick');
+  const note = document.getElementById('tmPhotoNote');
+  if (!input.files.length) return;
+  for (const file of Array.from(input.files)) {
+    const form = new FormData();
+    form.append('kind', 'before');
+    form.append('stage', document.getElementById('tmStageId').value);
+    form.append('files', await shrinkPhoto(file));
+    try {
+      const res = await fetch('/api/portal/photos', { method: 'POST', body: form });
+      const body = await res.json();
+      for (const p of (body.photos || [])) {
+        if (p.error) { note.textContent = p.error; continue; }
+        tmPhotosSoFar++;
+        const img = document.createElement('img');
+        img.src = '/portal/p/' + p.token;
+        img.style.cssText = 'width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)';
+        document.getElementById('tmPhotoList').appendChild(img);
+      }
+    } catch(e) {}
+  }
+  const el = document.getElementById('tmPhotoCount');
+  el.textContent = tmPhotosSoFar >= tmPhotosNeeded ? tmPhotosSoFar + ' added' : tmPhotosSoFar + ' of at least ' + tmPhotosNeeded;
+  el.className = 'pill ' + (tmPhotosSoFar >= tmPhotosNeeded ? 'pill-ok' : 'pill-warn');
+  input.value = '';
+}
+
+function tmPickRepeats(i){
+  document.getElementById('tmRecRepeats').value = i;
+  document.querySelectorAll('#tmRecToggle button').forEach(b => b.classList.toggle('on', b.dataset.rep == i));
+  for (let k = 0; k < 3; k++) document.getElementById('tmRep' + k).style.display = (k == i) ? 'block' : 'none';
+}
+function tmRecKindPicked(){
+  const isNew = document.getElementById('tmRecKind').value === '__new';
+  const box = document.getElementById('tmRecNewKind');
+  box.style.display = isNew ? 'block' : 'none';
+  box.required = isNew;
+}
+
+async function tmFetchTask(id){
+  const res = await fetch('/portal/tickets?handler=Task&id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error('Could not load task details.');
+  return await res.json();
+}
+
+async function openTaskView(id){
+  window._tmCurrentId = id;
+  tmShowPanel('tmView', 'Task details', 'Loading…');
+  try {
+    const t = await tmFetchTask(id);
+    document.getElementById('tmTitle').textContent = 'Ticket #' + t.number;
+    document.getElementById('tmSub').textContent = t.stage ? (t.categoryName + ' · ' + t.stage) : t.categoryName;
+    document.getElementById('tvType').textContent = t.categoryName;
+    document.getElementById('tvStatus').textContent = t.statusName + (t.stage ? ' (' + t.stage + ')' : '');
+    document.getElementById('tvPriority').textContent = t.priorityName;
+    document.getElementById('tvClient').textContent = t.clientName + (t.machineName ? ' — ' + t.machineName : '');
+    document.getElementById('tvAssigned').textContent = t.assignedTo;
+    document.getElementById('tvDue').textContent = t.dueDisplay;
+    document.getElementById('tvAppt').textContent = t.appointmentDisplay;
+    document.getElementById('tvUpdated').textContent = t.updatedDisplay + ' (created ' + t.createdDisplay + ')';
+    document.getElementById('tvSubject').textContent = t.subject;
+    document.getElementById('tvDesc').textContent = t.description || '—';
+    document.getElementById('tvThreadLink').href = t.ticketUrl;
+  } catch (e) {
+    const err = document.getElementById('tmError');
+    err.textContent = e.message; err.style.display = 'block';
+  }
+}
+
+let _teHasAppt = false;
+function tePickCat(v){
+  document.getElementById('teCategory').value = v;
+  document.querySelectorAll('#teCatPick button').forEach(b => {
+    const on = b.dataset.cat == v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+  });
+  const show = v == 3 || _teHasAppt;
+  document.getElementById('teApptWrap').style.display = show ? 'block' : 'none';
+  document.getElementById('teApptShown').value = show ? 'true' : 'false';
+}
+
+async function openTaskEdit(id){
+  window._tmCurrentId = id;
+  tmShowPanel('tmEdit', 'Edit ticket', 'Loading…');
+  try {
+    const t = await tmFetchTask(id);
+    document.getElementById('tmTitle').textContent = 'Edit Ticket #' + t.number;
+    document.getElementById('tmSub').textContent = t.clientName !== '—' ? t.clientName : 'Update ticket details';
+    document.getElementById('teId').value = t.id;
+    document.getElementById('teSubject').value = t.subject;
+    document.getElementById('tePriority').value = String(t.priority);
+    document.getElementById('teDesc').value = t.description || '';
+    document.getElementById('teDueDate').value = t.dueDate || '';
+    document.getElementById('teApptDate').value = t.appointmentDate || '';
+    document.getElementById('teApptTime').value = t.appointmentTime || '09:00';
+    _teHasAppt = !!t.appointmentDate;
+    tePickCat(t.category);
+
+    document.getElementById('teCatPick').style.display = t.closed ? 'none' : 'flex';
+    document.getElementById('teClosedNote').style.display = t.closed ? 'block' : 'none';
+    document.getElementById('teDueWrap').style.display = t.closed ? 'none' : 'block';
+    document.getElementById('teDueShown').value = t.closed ? 'false' : 'true';
+    if (t.closed) { document.getElementById('teApptWrap').style.display = 'none'; document.getElementById('teApptShown').value = 'false'; }
+  } catch (e) {
+    const err = document.getElementById('tmError');
+    err.textContent = e.message; err.style.display = 'block';
+  }
+}
+
+async function submitTaskEdit(e){
+  e.preventDefault();
+  const btn = document.getElementById('teSaveBtn');
+  const err = document.getElementById('tmError');
+  err.style.display = 'none';
+  btn.disabled = true;
+  try {
+    const form = new FormData(document.getElementById('tmEditForm'));
+    const res = await fetch('/portal/tickets?handler=Edit', { method: 'POST', body: form });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      err.textContent = body.error || 'Could not save changes.';
+      err.style.display = 'block';
+      btn.disabled = false;
+      return false;
+    }
+    location.href = '/portal/tickets';
+  } catch (ex) {
+    err.textContent = 'Could not reach the server.';
+    err.style.display = 'block';
+    btn.disabled = false;
+  }
+  return false;
+}
+</script>
+
 @functions {
     // Drawn in code, once for both views — every value encoded (HtmlEncoder), as Razor would.
     static readonly System.Text.Encodings.Web.HtmlEncoder Enc = System.Text.Encodings.Web.HtmlEncoder.Default;
@@ -198,7 +656,17 @@
         else if (Model.ChildrenOf(t.Id) > 0) sb.Append($"<br><span class=\"pill pill-muted\">+{Model.ChildrenOf(t.Id)}</span>");
         sb.Append("</td>");
         // Type
-        sb.Append($"<td class=\"t-type\"><span class=\"pill pill-muted\">{H(TicketService.CategoryName(t.Category))}</span></td>");
+        var typeClass = (int)t.Category switch
+        {
+            5 => "pill-type-recurring",
+            4 => "pill-type-general",
+            0 => "pill-type-remote",
+            1 => "pill-type-walkin",
+            2 => "pill-type-workshop",
+            3 => "pill-type-callout",
+            _ => "pill-muted"
+        };
+        sb.Append($"<td class=\"t-type\"><span class=\"pill {typeClass}\">{H(TicketService.CategoryName(t.Category))}</span></td>");
         // Subject — the machine under it in the plain list (grouped, it has a column of its own)
         sb.Append($"<td class=\"t-subj\">{H(t.Subject)}");
         if (!grouped && t.MachineName.Length > 0) sb.Append($"<br><span class=\"muted\" style=\"font-size:12px\">{H(t.MachineName)}</span>");
@@ -233,7 +701,10 @@
         // Time, and the way in
         var mins = Model.MinutesFor(t.Id);
         if (Model.TotalMinutes > 0) sb.Append($"<td class=\"t-time{(mins > 0 ? "" : " none")}\">{(mins > 0 ? mins + " min" : "—")}</td>");
-        sb.Append($"<td class=\"t-go\"><a class=\"btn btn-sm\" href=\"{H(PortalAddresses.Ticket(t.Number))}\" aria-label=\"Open #{t.Number}\">Open</a></td>");
+        sb.Append($"<td class=\"t-go\"><div class=\"t-go-actions\">" +
+            $"<button type=\"button\" class=\"btn btn-sm\" onclick=\"openTaskView({t.Id})\">View</button>" +
+            $"<button type=\"button\" class=\"btn btn-sm btn-accent\" onclick=\"openTaskEdit({t.Id})\">Edit</button>" +
+            $"</div></td>");
         return new Microsoft.AspNetCore.Html.HtmlString(sb.Append("</tr>").ToString());
     }
 }

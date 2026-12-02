@@ -6,7 +6,7 @@
     <p><a href="/portal/tickets">← Tickets</a></p>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <h1 style="margin-right:auto">Recurring tasks <span class="pill pill-muted">@Model.Rows.Count(r => r.Task.CancelledUtc == null)</span></h1>
-        @if (Model.WorksTickets) { <a class="btn btn-accent" href="/portal/r/new">New recurring task</a> }
+        @if (Model.WorksTickets) { <button type="button" class="btn btn-accent" onclick="openRecNew()">New recurring task</button> }
     </div>
     <p class="muted">Maintenance, billing, readings — anything done daily, weekly or monthly. Set it up once and a ticket opens for its people on the morning it is due.</p>
     @if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert alert-ok">@Model.Message</div> }
@@ -14,25 +14,244 @@
     @if (Model.Rows.Count == 0)
     {
         <div class="card">@(Permissions.CanSeeAllTickets(Model.MyRole) ? "No recurring tasks yet." : "None of the company's recurring tasks are yours yet.")
-            @if (Model.WorksTickets) { <a href="/portal/r/new">Set up a new one.</a> }</div>
+            @if (Model.WorksTickets) { <a href="#" onclick="openRecNew();return false;">Set up a new one.</a> }</div>
     }
     else
     {
         <table>
-            <tr><th>Task</th><th>Type</th><th>Repeats</th><th>Next</th><th>People</th><th>Open now</th></tr>
+            <tr><th>Task</th><th>Type</th><th>Repeats</th><th>Next</th><th>People</th><th>Open now</th><th></th></tr>
             @foreach (var row in Model.Rows)
             {
                 var r = row.Task;
                 <tr style="@(r.CancelledUtc != null ? "opacity:.6" : "")">
-                    <td><a href="@PortalAddresses.Recurring(r.Number)"><strong>@r.Title</strong></a>
+                    <td><strong>@r.Title</strong>
                         @if (row.ClientName.Length > 0) { <br><span class="muted" style="font-size:13px">@row.ClientName</span> }</td>
                     <td>@r.Kind</td>
                     <td>@row.Repeats</td>
                     <td>@if (r.CancelledUtc != null) { <span class="pill pill-muted">Cancelled</span> } else { @RecurringTaskService.Day(r.NextDue) }</td>
                     <td>@(r.AssignedTo.Length > 0 ? r.AssignedTo : "—")</td>
                     <td>@row.StillOpen</td>
+                    <td class="t-go">
+                        <div class="t-go-actions">
+                            <button type="button" class="btn btn-sm" onclick="openRecView(@r.Id)">View</button>
+                            <button type="button" class="btn btn-sm btn-accent" onclick="openRecEdit(@r.Id)">Edit</button>
+                        </div>
+                    </td>
                 </tr>
             }
         </table>
     }
 </div></section>
+
+@{
+    string[] dayNames = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+    int todayBit = 1 << (int)CompanyClock.Now.DayOfWeek;
+    int todayDay = CompanyClock.Now.Day;
+}
+<dialog class="moda-dialog moda-dialog-lg" id="recModal" aria-labelledby="rmTitle">
+    <div class="moda-dialog-head">
+        <div>
+            <h3 id="rmTitle">New recurring task</h3>
+            <p class="muted" id="rmSub" style="font-size:12.5px;margin:2px 0 0"></p>
+        </div>
+        <button type="button" class="moda-dialog-close" onclick="closeRecModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="moda-dialog-body">
+        <div id="rmError" class="alert alert-bad" style="display:none"></div>
+
+        @* View (read-only) *@
+        <div id="rmView" style="display:none">
+            <div class="task-view-grid">
+                <div class="task-view-item"><label>Type</label><div id="rvKind">—</div></div>
+                <div class="task-view-item"><label>Priority</label><div id="rvPriority">—</div></div>
+                <div class="task-view-item"><label>Repeats</label><div id="rvRepeats">—</div></div>
+                <div class="task-view-item"><label>Next due</label><div id="rvNext">—</div></div>
+                <div class="task-view-item"><label>Client</label><div id="rvClient">—</div></div>
+                <div class="task-view-item"><label>People</label><div id="rvPeople">—</div></div>
+            </div>
+            <div class="task-view-item" style="margin-bottom:14px">
+                <label>Subject</label>
+                <div id="rvTitle" style="font-size:15px">—</div>
+            </div>
+            <div class="task-view-item">
+                <label>What needs doing</label>
+                <div class="task-view-box" id="rvDetails">—</div>
+            </div>
+            <div class="moda-dialog-foot">
+                <a class="btn" id="rvFullLink" href="/portal/recurring" style="margin-right:auto">Full details &amp; history</a>
+                <button type="button" class="btn" onclick="closeRecModal()">Close</button>
+                <button type="button" class="btn btn-accent" id="rvEditBtn" onclick="openRecEdit(window._rmCurrentId)">Edit</button>
+            </div>
+        </div>
+
+        @* New / Edit *@
+        <div id="rmFormWrap" style="display:none">
+            <form method="post" action="/portal/r/new?handler=Save" class="form" id="rmForm">
+                @Html.AntiForgeryToken()
+                <fieldset id="rmFieldset" style="border:0;padding:0;margin:0">
+                <label>Subject</label><input name="Subject" id="rfSubject" required placeholder="e.g. Monthly backup check — Smith &amp; Co">
+                <label>What needs doing</label><textarea name="Details" id="rfDetails" rows="3"></textarea>
+                <div class="row">
+                    <div>
+                        <label>Type of task</label>
+                        <select name="Kind" id="rfKind" onchange="rfKindPicked()">
+                            @foreach (var k in Model.Kinds) { <option value="@k">@k</option> }
+                            <option value="__new">New type…</option>
+                        </select>
+                        <input name="NewKind" id="rfNewKind" placeholder="Name the new type" style="margin-top:6px;display:none">
+                    </div>
+                    <div>
+                        <label>Priority</label>
+                        <select name="Priority" id="rfPriority">
+                            @for (int i = 0; i < 4; i++) { <option value="@i">@RemoteSupport.Shared.TicketSummary.PriorityNames[i]</option> }
+                        </select>
+                    </div>
+                </div>
+                <label>Client <span class="muted" style="font-weight:400">— optional</span></label>
+                <div class="cpick" data-mode="id">
+                    <input type="hidden" name="ClientId" id="rfClientId" value="0">
+                    <input class="cpick-in" id="rfClientLabel" autocomplete="off" placeholder="Start typing a client's name">
+                    <div class="cpick-list" hidden></div>
+                </div>
+                <div id="rfPeopleBox" style="margin-top:12px"><partial name="_People" model='new PeoplePicker(Model.Me, Model.Everyone, Model.Me, true, true, true, "Who it goes to")' /></div>
+
+                <h3 style="margin-top:18px">How often</h3>
+                <div class="toggle" id="rfToggle" style="flex-wrap:wrap;border-radius:18px">
+                    @foreach (var (v, label) in new[] { (0, "Daily"), (1, "Weekly"), (2, "Monthly") })
+                    {
+                        <button type="button" data-rep="@v" onclick="rfPickRepeats(@v)">@label</button>
+                    }
+                </div>
+                <input type="hidden" name="Repeats" id="rfRepeats" value="1">
+                <div id="rfRep0" style="display:none;margin-top:10px">
+                    <label style="font-weight:400"><input type="checkbox" name="WeekdaysOnly" id="rfWeekdays" value="true" style="width:auto"> Weekdays only (Monday to Friday)</label>
+                </div>
+                <div id="rfRep1" style="display:none;margin-top:10px">
+                    <label>On</label>
+                    <div class="people">
+                        @for (int i = 0; i < 7; i++)
+                        {
+                            int bit = 1 << (int)RecurringTaskService.Week[i];
+                            <label class="person"><input type="checkbox" name="Day" value="@bit"> @dayNames[i]</label>
+                        }
+                    </div>
+                </div>
+                <div id="rfRep2" style="display:none;margin-top:10px">
+                    <label>On the</label>
+                    <select name="MonthDay" id="rfMonthDay" style="max-width:260px">
+                        @for (int d = 1; d <= 31; d++)
+                        {
+                            var o = d + (d % 100 is 11 or 12 or 13 ? "th" : (d % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+                            <option value="@d">@o@(d >= 29 ? " (or the last day)" : "")</option>
+                        }
+                        <option value="0">Last day of the month</option>
+                    </select>
+                </div>
+                </fieldset>
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="closeRecModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit" id="rfSubmitBtn">Set up recurring task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+<script>
+const rmDlg = document.getElementById('recModal');
+function closeRecModal(){ if (rmDlg.open) rmDlg.close(); }
+rmDlg.addEventListener('click', function(e){ if (e.target === rmDlg) closeRecModal(); });
+function rmShow(panel, title, sub){
+  document.getElementById('rmView').style.display = panel === 'view' ? 'block' : 'none';
+  document.getElementById('rmFormWrap').style.display = panel === 'form' ? 'block' : 'none';
+  document.getElementById('rmTitle').textContent = title;
+  document.getElementById('rmSub').textContent = sub || '';
+  const err = document.getElementById('rmError'); err.style.display = 'none'; err.textContent = '';
+  if (!rmDlg.open) rmDlg.showModal();
+}
+function rfPickRepeats(i){
+  document.getElementById('rfRepeats').value = i;
+  document.querySelectorAll('#rfToggle button').forEach(b => b.classList.toggle('on', b.dataset.rep == i));
+  for (let k = 0; k < 3; k++) document.getElementById('rfRep' + k).style.display = (k == i) ? 'block' : 'none';
+}
+function rfKindPicked(){
+  const isNew = document.getElementById('rfKind').value === '__new';
+  const box = document.getElementById('rfNewKind');
+  box.style.display = isNew ? 'block' : 'none';
+  box.required = isNew;
+}
+function openRecNew(){
+  document.getElementById('rmForm').action = '/portal/r/new?handler=Save';
+  document.getElementById('rmFieldset').disabled = false;
+  document.getElementById('rfSubject').value = '';
+  document.getElementById('rfDetails').value = '';
+  document.getElementById('rfKind').selectedIndex = 0;
+  rfKindPicked();
+  document.getElementById('rfPriority').value = '1';
+  document.getElementById('rfClientId').value = '0';
+  document.getElementById('rfClientLabel').value = '';
+  document.getElementById('rfWeekdays').checked = false;
+  document.querySelectorAll('#rfRep1 input[name=Day]').forEach(cb => cb.checked = (Number(cb.value) === @todayBit));
+  document.getElementById('rfMonthDay').value = '@todayDay';
+  document.querySelectorAll('#rfPeopleBox input[name=people]').forEach(cb => cb.checked = (cb.value === @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Me))));
+  rfPickRepeats(1);
+  document.getElementById('rfSubmitBtn').style.display = '';
+  document.getElementById('rfSubmitBtn').textContent = 'Set up recurring task';
+  rmShow('form', 'New recurring task', 'Set it up once: a ticket opens for the people on it on the morning it falls due.');
+}
+async function openRecView(id){
+  window._rmCurrentId = id;
+  rmShow('view', 'Recurring task', 'Loading…');
+  try {
+    const res = await fetch('/portal/recurring?handler=Task&id=' + encodeURIComponent(id));
+    if (!res.ok) throw new Error('Could not load task.');
+    const r = await res.json();
+    document.getElementById('rmTitle').textContent = r.title;
+    document.getElementById('rmSub').textContent = r.cancelled ? 'Cancelled' : ('Next due: ' + r.nextDue);
+    document.getElementById('rvKind').textContent = r.kind || '—';
+    document.getElementById('rvPriority').textContent = r.priorityName;
+    document.getElementById('rvRepeats').textContent = r.repeatsText;
+    document.getElementById('rvNext').textContent = r.nextDue;
+    document.getElementById('rvClient').textContent = r.clientName || '—';
+    document.getElementById('rvPeople').textContent = r.assignedTo || '—';
+    document.getElementById('rvTitle').textContent = r.title;
+    document.getElementById('rvDetails').textContent = r.details || '—';
+    document.getElementById('rvFullLink').href = r.editUrl;
+    document.getElementById('rvEditBtn').style.display = r.mayChange ? '' : 'none';
+  } catch (e) {
+    const err = document.getElementById('rmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function openRecEdit(id){
+  window._rmCurrentId = id;
+  rmShow('form', 'Edit recurring task', 'Loading…');
+  try {
+    const res = await fetch('/portal/recurring?handler=Task&id=' + encodeURIComponent(id));
+    if (!res.ok) throw new Error('Could not load task.');
+    const r = await res.json();
+    document.getElementById('rmTitle').textContent = 'Edit: ' + r.title;
+    document.getElementById('rmSub').textContent = r.repeatsText;
+    document.getElementById('rmForm').action = '/portal/r/' + r.number + '?handler=Save';
+    document.getElementById('rmFieldset').disabled = !r.mayChange;
+    document.getElementById('rfSubject').value = r.title;
+    document.getElementById('rfDetails').value = r.details || '';
+    const kindSel = document.getElementById('rfKind');
+    if (Array.from(kindSel.options).some(o => o.value === r.kind)) kindSel.value = r.kind;
+    else { kindSel.value = '__new'; document.getElementById('rfNewKind').value = r.kind; }
+    rfKindPicked();
+    document.getElementById('rfPriority').value = String(r.priority);
+    document.getElementById('rfClientId').value = String(r.clientId || 0);
+    document.getElementById('rfClientLabel').value = r.clientName || '';
+    document.getElementById('rfWeekdays').checked = !!r.weekdaysOnly;
+    document.querySelectorAll('#rfRep1 input[name=Day]').forEach(cb => cb.checked = ((r.days & Number(cb.value)) !== 0));
+    document.getElementById('rfMonthDay').value = String(r.monthDay);
+    const ppl = new Set(r.people || []);
+    document.querySelectorAll('#rfPeopleBox input[name=people]').forEach(cb => cb.checked = ppl.has(cb.value));
+    rfPickRepeats(r.repeats);
+    document.getElementById('rfSubmitBtn').style.display = r.mayChange ? '' : 'none';
+    document.getElementById('rfSubmitBtn').textContent = 'Save changes';
+  } catch (e) {
+    const err = document.getElementById('rmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+</script>

@@ -82,7 +82,12 @@
                             <td style="overflow-wrap:anywhere">@c.Email</td>
                             <td style="white-space:pre-line">@c.Address</td>
                             <td>@counts.all @if (counts.open > 0) { <span class="pill pill-warn">@counts.open open</span> }</td>
-                            <td><a class="btn btn-sm" href="@(PortalAddresses.Client(c.Number))">Open</a></td>
+                            <td>
+                                <div class="t-go-actions">
+                                    <button type="button" class="btn btn-sm" onclick="openClientView(@c.Id)">View</button>
+                                    <button type="button" class="btn btn-sm btn-accent" onclick="openClientEdit(@c.Id)">Edit</button>
+                                </div>
+                            </td>
                         </tr>
                     }
                 </table>
@@ -117,7 +122,139 @@
             <p class="muted" style="font-size:12.5px;margin:12px 0 0">If the name already exists, we reuse that client instead of creating a duplicate.</p>
         </div>
     </dialog>
+
+    <dialog id="clientModal" class="moda-dialog moda-dialog-lg" aria-labelledby="cmTitle">
+        <div class="moda-dialog-head">
+            <div>
+                <h3 id="cmTitle">Client</h3>
+                <p class="muted" id="cmSub" style="font-size:12.5px;margin:2px 0 0"></p>
+            </div>
+            <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeClientModal()">&times;</button>
+        </div>
+        <div class="moda-dialog-body">
+            <div id="cmError" class="alert alert-bad" style="display:none"></div>
+
+            <div id="cmView" style="display:none">
+                <div class="task-view-grid">
+                    <div class="task-view-item"><label>Client name</label><div id="cvName">—</div></div>
+                    <div class="task-view-item"><label>Contact person</label><div id="cvContact">—</div></div>
+                    <div class="task-view-item"><label>Phone</label><div id="cvPhone">—</div></div>
+                    <div class="task-view-item"><label>Email</label><div id="cvEmail">—</div></div>
+                    <div class="task-view-item"><label>Address</label><div id="cvAddress">—</div></div>
+                    <div class="task-view-item"><label>Tickets</label><div id="cvTickets">—</div></div>
+                </div>
+                <div class="task-view-item">
+                    <label>Notes</label>
+                    <div class="task-view-box" id="cvNotes">—</div>
+                </div>
+                <div class="moda-dialog-foot">
+                    <a class="btn" id="cvOpenLink" href="/portal/clients" style="margin-right:auto">Open full client page</a>
+                    <button type="button" class="btn" onclick="closeClientModal()">Close</button>
+                    <button type="button" class="btn btn-accent" onclick="openClientEdit(window._cmCurrentId)">Edit</button>
+                </div>
+            </div>
+
+            <div id="cmEdit" style="display:none">
+                <form class="form" id="cmEditForm" onsubmit="return submitClientEdit(event)">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="ceId">
+                    <label>Name (company or person)</label>
+                    <input name="name" id="ceName" required>
+                    <label>Contact person</label>
+                    <input name="contact" id="ceContact">
+                    <div class="row">
+                        <div><label>Phone</label><input name="phone" id="cePhone"></div>
+                        <div><label>Email</label><input name="email" id="ceEmail" type="email"></div>
+                    </div>
+                    <label>Address</label>
+                    <textarea name="address" id="ceAddress" rows="2"></textarea>
+                    <label>Notes</label>
+                    <textarea name="notes" id="ceNotes" rows="3"></textarea>
+                    <div class="moda-dialog-foot">
+                        <button type="button" class="btn" onclick="closeClientModal()">Cancel</button>
+                        <button class="btn btn-accent btn-lg" type="submit" id="ceSaveBtn">Save changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </dialog>
 </div></section>
+
+<script>
+const cmDlg = document.getElementById('clientModal');
+function closeClientModal(){ if (cmDlg.open) cmDlg.close(); }
+cmDlg.addEventListener('click', function(e){ if (e.target === cmDlg) closeClientModal(); });
+function cmShow(panel, title, sub){
+  document.getElementById('cmView').style.display = panel === 'view' ? 'block' : 'none';
+  document.getElementById('cmEdit').style.display = panel === 'edit' ? 'block' : 'none';
+  document.getElementById('cmTitle').textContent = title;
+  document.getElementById('cmSub').textContent = sub || '';
+  const err = document.getElementById('cmError'); err.style.display = 'none'; err.textContent = '';
+  if (!cmDlg.open) cmDlg.showModal();
+}
+async function cmFetch(id){
+  const res = await fetch('/portal/clients?handler=Client&id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error('Could not load client details.');
+  return await res.json();
+}
+async function openClientView(id){
+  window._cmCurrentId = id;
+  cmShow('view', 'Client summary', 'Loading…');
+  try {
+    const c = await cmFetch(id);
+    document.getElementById('cmTitle').textContent = c.name;
+    document.getElementById('cmSub').textContent = c.contactName ? ('Contact: ' + c.contactName) : 'Client details';
+    document.getElementById('cvName').textContent = c.name || '—';
+    document.getElementById('cvContact').textContent = c.contactName || '—';
+    document.getElementById('cvPhone').textContent = c.phone || '—';
+    document.getElementById('cvEmail').textContent = c.email || '—';
+    document.getElementById('cvAddress').textContent = c.address || '—';
+    document.getElementById('cvTickets').textContent = c.ticketsAll + ' total' + (c.ticketsOpen > 0 ? ' (' + c.ticketsOpen + ' open)' : '');
+    document.getElementById('cvNotes').textContent = c.notes || '—';
+    document.getElementById('cvOpenLink').href = c.clientUrl;
+  } catch (e) {
+    const err = document.getElementById('cmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function openClientEdit(id){
+  window._cmCurrentId = id;
+  cmShow('edit', 'Edit client', 'Loading…');
+  try {
+    const c = await cmFetch(id);
+    document.getElementById('cmTitle').textContent = 'Edit: ' + c.name;
+    document.getElementById('cmSub').textContent = 'Update customer contact and address details';
+    document.getElementById('ceId').value = c.id;
+    document.getElementById('ceName').value = c.name || '';
+    document.getElementById('ceContact').value = c.contactName || '';
+    document.getElementById('cePhone').value = c.phone || '';
+    document.getElementById('ceEmail').value = c.email || '';
+    document.getElementById('ceAddress').value = c.address || '';
+    document.getElementById('ceNotes').value = c.notes || '';
+  } catch (e) {
+    const err = document.getElementById('cmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function submitClientEdit(e){
+  e.preventDefault();
+  const btn = document.getElementById('ceSaveBtn');
+  const err = document.getElementById('cmError');
+  err.style.display = 'none'; btn.disabled = true;
+  try {
+    const form = new FormData(document.getElementById('cmEditForm'));
+    const res = await fetch('/portal/clients?handler=Edit', { method: 'POST', body: form });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      err.textContent = body.error || 'Could not save changes.';
+      err.style.display = 'block'; btn.disabled = false; return false;
+    }
+    location.href = '/portal/clients';
+  } catch (ex) {
+    err.textContent = 'Could not reach the server.';
+    err.style.display = 'block'; btn.disabled = false;
+  }
+  return false;
+}
+</script>
 <script>
 function openAddClient() {
   var d = document.getElementById('addClientModal');

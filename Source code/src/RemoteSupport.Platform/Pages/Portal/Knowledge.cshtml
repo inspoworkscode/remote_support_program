@@ -10,14 +10,23 @@
 @functions {
     private static string E(string s) => System.Net.WebUtility.HtmlEncode(s);
 
-    // One article in a list. The whole card is the link. A search result says where it lives.
+    // One article in a list with View and Edit buttons. A search result says where it lives.
     private Microsoft.AspNetCore.Html.IHtmlContent Item(RemoteSupport.Platform.Services.KnowledgeBaseService.Listed l, bool showWhere)
     {
         var where = showWhere ? Model.WhereIs(l.Article) : "";
+        var editBtn = Model.CanWrite
+            ? $"<button type=\"button\" class=\"btn btn-sm btn-accent\" onclick=\"openKbEdit({l.Article.Id})\">Edit</button>"
+            : "";
         return new Microsoft.AspNetCore.Html.HtmlString(
-            $"<a class=\"kb-item\" href=\"{PortalAddresses.Article(l.Article.Number)}\"><div class=\"kb-t\">{E(l.Article.Title)}</div>"
+            $"<div class=\"kb-item\" style=\"display:flex;align-items:center;justify-content:space-between;gap:14px\">"
+            + $"<div style=\"min-width:0;flex:1\">"
+            + $"<a href=\"{PortalAddresses.Article(l.Article.Number)}\" class=\"kb-t\" style=\"display:inline-block\">{E(l.Article.Title)}</a>"
             + (l.Snippet.Length > 0 ? $"<div class=\"kb-s\">{E(l.Snippet)}</div>" : "")
-            + $"<div class=\"kb-m\">{(where.Length > 0 ? "📁 " + E(where) + " · " : "")}{E(RemoteSupport.Platform.Pages.Portal.KnowledgeModel.Meta(l))}</div></a>");
+            + $"<div class=\"kb-m\">{(where.Length > 0 ? "📁 " + E(where) + " · " : "")}{E(RemoteSupport.Platform.Pages.Portal.KnowledgeModel.Meta(l))}</div>"
+            + $"</div>"
+            + $"<div class=\"t-go-actions\" style=\"flex:0 0 auto\">"
+            + $"<button type=\"button\" class=\"btn btn-sm\" onclick=\"openKbView({l.Article.Id})\">View</button>{editBtn}"
+            + $"</div></div>");
     }
 
     // One folder in a list: opening it shows what is in it.
@@ -190,6 +199,128 @@
     }
     </div>
 </div></section>
+
+<dialog id="kbModal" class="moda-dialog moda-dialog-lg" aria-labelledby="kmTitle">
+    <div class="moda-dialog-head">
+        <div>
+            <h3 id="kmTitle">Article</h3>
+            <p class="muted" id="kmSub" style="font-size:12.5px;margin:2px 0 0"></p>
+        </div>
+        <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeKbModal()">&times;</button>
+    </div>
+    <div class="moda-dialog-body">
+        <div id="kmError" class="alert alert-bad" style="display:none"></div>
+
+        <div id="kmView" style="display:none">
+            <div class="task-view-grid">
+                <div class="task-view-item"><label>Section / Folder</label><div id="kvWhere">—</div></div>
+                <div class="task-view-item"><label>Last updated</label><div id="kvMeta">—</div></div>
+            </div>
+            <div class="task-view-item" style="margin-bottom:14px">
+                <label>Title</label>
+                <div id="kvTitle" style="font-size:15px">—</div>
+            </div>
+            <div class="task-view-item">
+                <label>Article content</label>
+                <div class="task-view-box" id="kvBody">—</div>
+            </div>
+            <div class="moda-dialog-foot">
+                <a class="btn" id="kvOpenLink" href="/portal/kb" style="margin-right:auto">Open full article</a>
+                <button type="button" class="btn" onclick="closeKbModal()">Close</button>
+                <button type="button" class="btn btn-accent" id="kvEditBtn" onclick="openKbEdit(window._kmCurrentId)">Edit</button>
+            </div>
+        </div>
+
+        <div id="kmEdit" style="display:none">
+            <form class="form" id="kmEditForm" onsubmit="return submitKbEdit(event)">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="keId">
+                <input type="hidden" name="version" id="keVersion">
+                <label>Title</label>
+                <input name="title" id="keTitle" required>
+                <label>Article content</label>
+                <textarea name="body" id="keBody" rows="8"></textarea>
+                <div class="moda-dialog-foot">
+                    <a class="btn" id="keFullEditLink" href="/portal/kb" style="margin-right:auto">Full editor</a>
+                    <button type="button" class="btn" onclick="closeKbModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit" id="keSaveBtn">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+<script>
+const kmDlg = document.getElementById('kbModal');
+function closeKbModal(){ if (kmDlg.open) kmDlg.close(); }
+kmDlg.addEventListener('click', function(e){ if (e.target === kmDlg) closeKbModal(); });
+function kmShow(panel, title, sub){
+  document.getElementById('kmView').style.display = panel === 'view' ? 'block' : 'none';
+  document.getElementById('kmEdit').style.display = panel === 'edit' ? 'block' : 'none';
+  document.getElementById('kmTitle').textContent = title;
+  document.getElementById('kmSub').textContent = sub || '';
+  const err = document.getElementById('kmError'); err.style.display = 'none'; err.textContent = '';
+  if (!kmDlg.open) kmDlg.showModal();
+}
+async function kmFetch(id){
+  const res = await fetch('/portal/kb?handler=Article&id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error('Could not load article.');
+  return await res.json();
+}
+async function openKbView(id){
+  window._kmCurrentId = id;
+  kmShow('view', 'Article summary', 'Loading…');
+  try {
+    const a = await kmFetch(id);
+    document.getElementById('kmTitle').textContent = a.title;
+    document.getElementById('kmSub').textContent = a.where;
+    document.getElementById('kvWhere').textContent = a.where || 'General';
+    document.getElementById('kvMeta').textContent = (a.author || 'Staff') + ' · ' + a.updated;
+    document.getElementById('kvTitle').textContent = a.title;
+    document.getElementById('kvBody').textContent = a.body || '—';
+    document.getElementById('kvOpenLink').href = a.articleUrl;
+    document.getElementById('kvEditBtn').style.display = a.canWrite ? '' : 'none';
+  } catch (e) {
+    const err = document.getElementById('kmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function openKbEdit(id){
+  window._kmCurrentId = id;
+  kmShow('edit', 'Edit article', 'Loading…');
+  try {
+    const a = await kmFetch(id);
+    document.getElementById('kmTitle').textContent = 'Edit: ' + a.title;
+    document.getElementById('kmSub').textContent = a.where;
+    document.getElementById('keId').value = a.id;
+    document.getElementById('keVersion').value = a.version;
+    document.getElementById('keTitle').value = a.title || '';
+    document.getElementById('keBody').value = a.body || '';
+    document.getElementById('keFullEditLink').href = a.editUrl;
+  } catch (e) {
+    const err = document.getElementById('kmError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function submitKbEdit(e){
+  e.preventDefault();
+  const btn = document.getElementById('keSaveBtn');
+  const err = document.getElementById('kmError');
+  err.style.display = 'none'; btn.disabled = true;
+  try {
+    const form = new FormData(document.getElementById('kmEditForm'));
+    const res = await fetch('/portal/kb?handler=Edit', { method: 'POST', body: form });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      err.textContent = body.error || 'Could not save changes.';
+      err.style.display = 'block'; btn.disabled = false; return false;
+    }
+    location.reload();
+  } catch (ex) {
+    err.textContent = 'Could not reach the server.';
+    err.style.display = 'block'; btn.disabled = false;
+  }
+  return false;
+}
+</script>
 
 <script>
 var kbTimer, kbSeq = 0;

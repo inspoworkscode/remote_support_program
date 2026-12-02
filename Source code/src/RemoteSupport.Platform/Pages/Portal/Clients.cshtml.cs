@@ -49,4 +49,42 @@ public sealed class ClientsModel : PortalPage
         if (c == null) Error = err; else Message = $"{c.Name} saved.";
         return await RenderAsync();
     }
+
+    public async Task<IActionResult> OnGetClientAsync(int id)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        var c = await _clients.GetAsync(TenantId, id);
+        if (c == null) return NotFound();
+        var counts = await _clients.TicketCountsAsync(TenantId, c.Id);
+        return new JsonResult(new
+        {
+            id = c.Id,
+            number = c.Number,
+            name = c.Name,
+            contactName = c.ContactName,
+            phone = c.Phone,
+            email = c.Email,
+            address = c.Address,
+            notes = c.Notes,
+            ticketsAll = counts.tickets,
+            ticketsOpen = counts.openTickets,
+            clientUrl = PortalAddresses.Client(c.Number)
+        });
+    }
+
+    public async Task<IActionResult> OnPostEditAsync(int id, string name, string? contact, string? phone, string? email, string? address, string? notes)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        var err = await _clients.UpdateAsync(TenantId, id, c =>
+        {
+            c.Name = (name ?? "").Trim();
+            c.ContactName = (contact ?? "").Trim();
+            c.Phone = (phone ?? "").Trim();
+            c.Email = (email ?? "").Trim();
+            c.Address = (address ?? "").Trim();
+            c.Notes = (notes ?? "").Trim();
+        });
+        if (err.Length > 0) return BadRequest(new { error = err });
+        return new JsonResult(new { ok = true });
+    }
 }

@@ -94,156 +94,186 @@
         </a>
     </div>
 
-    <!-- ---------- ModaOps Summary Card: live work queue right below KPI cards ---------- -->
-    <div class="card" style="padding:0;margin-bottom:20px;overflow:hidden">
-        <div class="card-head" style="padding:14px 18px;margin-bottom:0">
-            <div>
-                <h3 style="display:flex;align-items:center;gap:8px;margin:0">
-                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="var(--grape)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
-                    Support Work Summary
-                </h3>
-                <p class="muted" style="font-size:12px;margin:2px 0 0">Live open tickets, call outs, and workshop items synchronized across your workspace</p>
-            </div>
-            <div class="card-tools">
-                <div class="search-wrap">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                    <input id="dashSummarySearch" type="search" placeholder="Search ticket #, subject, client..." autocomplete="off" oninput="filterWorkSummary()">
-                </div>
-                <select id="dashSummaryStatus" aria-label="Filter by status" onchange="filterWorkSummary()" style="min-height:32px;font-size:12px;padding:4px 10px">
-                    <option value="">All Statuses</option>
-                    <option value="Open">Open</option>
-                    <option value="InProgress">In progress</option>
-                    <option value="OnHold">On hold</option>
-                </select>
-                <a class="btn btn-sm" href="/portal/tickets">All tickets</a>
-            </div>
-        </div>
-        @if (d.OpenWork.Count == 0)
+    <!-- ---------- Analytics & Charts Row ---------- -->
+    @{
+        var maxTrend = Math.Max(1, d.Trend7Days.SelectMany(x => new[] { x.Opened, x.Closed }).DefaultIfEmpty(1).Max());
+        int totalTicketsAll = d.OpenTotal + d.ResolvedTotal;
+        double circ = 2 * Math.PI * 44;
+        var segs = new[]
         {
-            <div class="empty-state">
-                <div class="empty-ico" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg>
-                </div>
-                <p class="empty-title">No Open Tickets Found</p>
-                <p class="empty-sub">No active support tickets are currently in the queue. Create a ticket to track support work and assignments here.</p>
-                @if (Model.WorksTickets)
-                {
-                    <a class="btn btn-accent" href="/portal/tickets/new">+ Create Ticket</a>
-                }
-            </div>
-        }
-        else
-        {
-            <div style="overflow-x:auto">
-                <table id="dashSummaryTable" style="border:0;border-radius:0;box-shadow:none">
-                    <tr>
-                        <th>Ticket #</th>
-                        <th>Client</th>
-                        <th>Subject</th>
-                        <th>Category</th>
-                        <th>Assignee</th>
-                        <th>Priority</th>
-                        <th>Status</th>
-                        <th>Updated</th>
-                        <th style="text-align:right">Actions</th>
-                    </tr>
-                    @foreach (var r in d.OpenWork)
-                    {
-                        <tr data-status="@r.Status" data-search="@($"{r.Number} {r.ClientName} {r.Subject} {r.AssignedTo} {TicketService.CategoryName(r.Category)}".ToLowerInvariant())">
-                            <td><a href="@(PortalAddresses.Ticket(r.Number))"><strong>#@r.Number</strong></a></td>
-                            <td>@(string.IsNullOrWhiteSpace(r.ClientName) ? "—" : r.ClientName)</td>
-                            <td>@r.Subject</td>
-                            <td class="muted">@TicketService.CategoryName(r.Category)</td>
-                            <td>@if (string.IsNullOrWhiteSpace(r.AssignedTo)) { <span class="pill pill-warn">unassigned</span> } else { @r.AssignedTo }</td>
-                            <td><span class="pill @RemoteSupport.Platform.Pages.Portal.IndexModel.PriorityPill(r.Priority)">@r.Priority</span></td>
-                            <td><span class="pill pill-muted">@RemoteSupport.Platform.Pages.Portal.IndexModel.StatusName(r.Status)</span></td>
-                            <td class="muted">@r.UpdatedUtc.Local().ToString("MMM dd, yyyy")</td>
-                            <td style="text-align:right">
-                                <a class="btn btn-sm" href="@(PortalAddresses.Ticket(r.Number))" title="View ticket #@r.Number" aria-label="View ticket #@r.Number">
-                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                </a>
-                            </td>
-                        </tr>
-                    }
-                </table>
-            </div>
-            <div id="dashSummaryEmpty" class="empty-state" style="display:none">
-                <p class="empty-title">No Matching Tickets</p>
-                <p class="empty-sub">Try clearing your search text or status filter.</p>
-            </div>
-            <script>
-                function filterWorkSummary() {
-                    var q = (document.getElementById('dashSummarySearch')?.value || '').trim().toLowerCase();
-                    var st = document.getElementById('dashSummaryStatus')?.value || '';
-                    var rows = document.querySelectorAll('#dashSummaryTable tr[data-status]');
-                    var shown = 0;
-                    rows.forEach(function (tr) {
-                        var ok = (!st || tr.getAttribute('data-status') === st) && (!q || (tr.getAttribute('data-search') || '').indexOf(q) !== -1);
-                        tr.style.display = ok ? '' : 'none';
-                        if (ok) shown++;
-                    });
-                    var tbl = document.getElementById('dashSummaryTable');
-                    var empty = document.getElementById('dashSummaryEmpty');
-                    if (tbl) tbl.style.display = shown > 0 ? '' : 'none';
-                    if (empty) empty.style.display = shown === 0 ? 'flex' : 'none';
-                }
-            </script>
-        }
-    </div>
-
-    <!-- ---------- appointments: the only hard commitments in the system ---------- -->
+            ("Open", d.Open, "#8726f0"),
+            ("In progress", d.InProgress, "#3b82f6"),
+            ("On hold", d.OnHold, "#f59e0b"),
+            ("Resolved / closed", d.ResolvedTotal, "#10b981")
+        };
+        double offsetAcc = 0;
+        int maxCat = Math.Max(1, d.ByCategory.Select(c => c.Count).DefaultIfEmpty(1).Max());
+        int maxWork = Math.Max(1, d.Workload.Select(w => w.Count).DefaultIfEmpty(1).Max());
+    }
     <div class="grid2" style="margin-bottom:20px">
         <div class="card">
-            <h3>Today's call outs</h3>
-            @if (d.Today.Count == 0) { <p class="muted">Nothing booked for today.</p> }
+            <div class="dash-card-head">
+                <div>
+                    <h3>Ticket Volume (Last 7 Days)</h3>
+                    <p class="dash-card-sub">Daily opened vs resolved tickets</p>
+                </div>
+                <div class="dash-legend">
+                    <span><span class="dash-legend-dot" style="background:#8726f0"></span>Opened</span>
+                    <span><span class="dash-legend-dot" style="background:#10b981"></span>Resolved</span>
+                </div>
+            </div>
+            <svg viewBox="0 0 420 170" style="width:100%;height:auto;display:block" role="img" aria-label="7-day ticket volume chart">
+                @for (int g = 0; g <= 3; g++)
+                {
+                    var y = 18 + g * 36;
+                    <line x1="28" y1="@y" x2="406" y2="@y" stroke="var(--line)" stroke-dasharray="3 3" />
+                }
+                @for (int i = 0; i < d.Trend7Days.Count; i++)
+                {
+                    var item = d.Trend7Days[i];
+                    var xBase = 42 + i * 52;
+                    var hOpen = (int)Math.Round(item.Opened / (double)maxTrend * 108);
+                    var hClosed = (int)Math.Round(item.Closed / (double)maxTrend * 108);
+                    var yOpen = 126 - hOpen;
+                    var yClosed = 126 - hClosed;
+                    <rect x="@xBase" y="@yOpen" width="14" height="@Math.Max(hOpen, item.Opened > 0 ? 4 : 0)" rx="4" fill="#8726f0" />
+                    <rect x="@(xBase + 17)" y="@yClosed" width="14" height="@Math.Max(hClosed, item.Closed > 0 ? 4 : 0)" rx="4" fill="#10b981" />
+                    @Html.Raw($"<text x=\"{xBase + 15}\" y=\"148\" text-anchor=\"middle\" fill=\"var(--muted)\" font-size=\"11\" font-weight=\"600\">{System.Net.WebUtility.HtmlEncode(item.Label)}</text>")
+                }
+            </svg>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+                <span class="pill pill-ok">@d.ResolvedTotal resolved total</span>
+                <span class="pill @(d.OverdueCount > 0 ? "pill-bad" : "pill-muted")">@d.OverdueCount overdue</span>
+                <span class="pill @(d.BillingQueueCount > 0 ? "pill-warn" : "pill-muted")">@d.BillingQueueCount billing queue</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="dash-card-head">
+                <div>
+                    <h3>Tickets by Status &amp; Category</h3>
+                    <p class="dash-card-sub">Current workspace distribution</p>
+                </div>
+                <span class="pill pill-muted">@totalTicketsAll total</span>
+            </div>
+            <div class="dash-donut-wrap">
+                <svg viewBox="0 0 120 120" width="124" height="124" style="flex:0 0 auto" role="img" aria-label="Tickets by status donut chart">
+                    <circle cx="60" cy="60" r="44" fill="none" stroke="var(--panel-hi)" stroke-width="14" />
+                    @if (totalTicketsAll > 0)
+                    {
+                        foreach (var (lbl, cnt, col) in segs)
+                        {
+                            if (cnt <= 0) continue;
+                            var len = (cnt / (double)totalTicketsAll) * circ;
+                            var dash = $"{len.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} {(circ - len).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}";
+                            var off = (-offsetAcc).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                            offsetAcc += len;
+                            <circle cx="60" cy="60" r="44" fill="none" stroke="@col" stroke-width="14"
+                                    stroke-dasharray="@dash" stroke-dashoffset="@off" transform="rotate(-90 60 60)" />
+                        }
+                    }
+                    <text x="60" y="57" text-anchor="middle" fill="var(--ink)" font-size="18" font-weight="800">@totalTicketsAll</text>
+                    <text x="60" y="72" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="600">TICKETS</text>
+                </svg>
+                <div class="dash-donut-list">
+                    @foreach (var (lbl, cnt, col) in segs)
+                    {
+                        <div class="dash-donut-item">
+                            <span><span class="dash-legend-dot" style="background:@col"></span>@lbl</span>
+                            <strong>@cnt</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (d.ByCategory.Count > 0)
+            {
+                <div class="dash-bar-list" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+                    @foreach (var c in d.ByCategory.Take(4))
+                    {
+                        var pct = (int)Math.Round(c.Count * 100.0 / maxCat);
+                        <div class="dash-bar-row">
+                            <div class="dash-bar-meta"><span>@c.Name</span><span class="muted">@c.Count</span></div>
+                            <div class="dash-bar-track"><div class="dash-bar-fill" style="width:@pct%;background:@c.Color"></div></div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- ---------- Recent Open Tickets & Team Workload ---------- -->
+    <div class="grid2" style="margin-bottom:20px">
+        <div class="card">
+            <div class="dash-card-head">
+                <div>
+                    <h3>Recent Open Tickets</h3>
+                    <p class="dash-card-sub">Latest active items in the queue</p>
+                </div>
+                <a class="btn btn-sm" href="/portal/tickets">View all</a>
+            </div>
+            @if (d.OpenWork.Count == 0)
+            {
+                <p class="muted" style="margin:12px 0">No open tickets right now.</p>
+            }
             else
             {
-                <table>
-                    <tr><th>Time</th><th>Job</th><th>Where</th></tr>
-                    @foreach (var r in d.Today.OrderBy(x => x.AppointmentUtc))
+                <div class="dash-mini-list">
+                    @foreach (var r in d.OpenWork.Take(6))
                     {
-                        <tr>
-                            <td><strong>@r.AppointmentUtc!.Value.Local().ToString("HH:mm")</strong></td>
-                            <td><a href="@(PortalAddresses.Ticket(r.Number))">#@r.Number</a> @r.Subject<br><span class="muted" style="font-size:12px">@r.ClientName @if (!string.IsNullOrWhiteSpace(r.AssignedTo)) { <text>· @r.AssignedTo</text> }</span></td>
-                            <td class="muted" style="font-size:12px">@(string.IsNullOrWhiteSpace(r.SiteAddress) ? "—" : r.SiteAddress)</td>
-                        </tr>
+                        <a class="dash-mini-row" href="@(PortalAddresses.Ticket(r.Number))">
+                            <div style="min-width:0">
+                                <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                                    <span class="muted">#@r.Number</span> @r.Subject
+                                </div>
+                                <div class="muted" style="font-size:12px">
+                                    @TicketService.CategoryName(r.Category)@(string.IsNullOrWhiteSpace(r.ClientName) ? "" : " · " + r.ClientName) · @(string.IsNullOrWhiteSpace(r.AssignedTo) ? "Unassigned" : r.AssignedTo)
+                                </div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:6px;flex:0 0 auto">
+                                <span class="pill @RemoteSupport.Platform.Pages.Portal.IndexModel.PriorityPill(r.Priority)">@r.Priority</span>
+                                <span class="pill pill-muted">@RemoteSupport.Platform.Pages.Portal.IndexModel.StatusName(r.Status)</span>
+                            </div>
+                        </a>
                     }
-                </table>
-            }
-            @if (d.Week.Count > 0)
-            {
-                <h3 style="margin-top:22px">Next seven days</h3>
-                <table>
-                    <tr><th>When</th><th>Job</th></tr>
-                    @foreach (var r in d.Week)
-                    {
-                        <tr>
-                            <td><strong>@RemoteSupport.Platform.Pages.Portal.IndexModel.Local(r.AppointmentUtc!.Value)</strong></td>
-                            <td><a href="@(PortalAddresses.Ticket(r.Number))">#@r.Number</a> @r.Subject<br><span class="muted" style="font-size:12px">@r.ClientName</span></td>
-                        </tr>
-                    }
-                </table>
+                </div>
             }
         </div>
 
         <div class="card">
-            <h3>In the workshop <span class="pill pill-muted">@d.Workshop.Count</span></h3>
-            @if (d.Workshop.Count == 0) { <p class="muted">No machines booked in.</p> }
+            <div class="dash-card-head">
+                <div>
+                    <h3>Team Workload &amp; Schedule</h3>
+                    <p class="dash-card-sub">Open assignments across your team</p>
+                </div>
+                <a class="btn btn-sm" href="/portal/workload">Workload</a>
+            </div>
+            @if (d.Workload.Count == 0)
+            {
+                <p class="muted">No active team members found.</p>
+            }
             else
             {
-                <table>
-                    <tr><th>#</th><th>Job</th><th>Priority</th><th>Age</th></tr>
-                    @foreach (var r in d.Workshop)
+                <div class="dash-bar-list">
+                    @foreach (var w in d.Workload)
                     {
-                        <tr>
-                            <td><a href="@(PortalAddresses.Ticket(r.Number))"><strong>#@r.Number</strong></a></td>
-                            <td>@r.Subject<br><span class="muted" style="font-size:12px">@r.ClientName</span></td>
-                            <td><span class="pill @RemoteSupport.Platform.Pages.Portal.IndexModel.PriorityPill(r.Priority)">@r.Priority</span></td>
-                            <td><span class="pill @RemoteSupport.Platform.Pages.Portal.IndexModel.AgePill(r.AgeDays)">@r.AgeDays d</span></td>
-                        </tr>
+                        var pct = (int)Math.Round(w.Count * 100.0 / maxWork);
+                        <div class="dash-bar-row">
+                            <div class="dash-bar-meta"><span>@w.Name</span><span class="muted">@w.Count open</span></div>
+                            <div class="dash-bar-track"><div class="dash-bar-fill" style="width:@pct%"></div></div>
+                        </div>
                     }
-                </table>
+                </div>
             }
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+                <div style="padding:10px 12px;border-radius:10px;background:var(--panel-hi)">
+                    <div class="muted" style="font-size:11.5px;font-weight:700;text-transform:uppercase">Today's call outs</div>
+                    <div style="font-size:18px;font-weight:800;margin-top:2px">@d.Today.Count</div>
+                </div>
+                <div style="padding:10px 12px;border-radius:10px;background:var(--panel-hi)">
+                    <div class="muted" style="font-size:11.5px;font-weight:700;text-transform:uppercase">In workshop</div>
+                    <div style="font-size:18px;font-weight:800;margin-top:2px">@d.Workshop.Count</div>
+                </div>
+            </div>
         </div>
     </div>
 

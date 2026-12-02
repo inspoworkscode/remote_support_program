@@ -53,6 +53,12 @@ public sealed class DashboardService
 
         // ---- the day so far ----
         public int OpenedToday, ClosedToday;
+
+        // ---- analytics & charts ----
+        public int ResolvedTotal, OverdueCount, BillingQueueCount;
+        public List<(string Name, int Count, string Color)> ByCategory = new();
+        public List<(string Name, int Count)> Workload = new();
+        public List<(string Label, int Opened, int Closed)> Trend7Days = new();
     }
 
     /// <summary>Statuses that count as work still on the go.</summary>
@@ -103,6 +109,54 @@ public sealed class DashboardService
 
         d.OpenedToday = await db.Tickets.CountAsync(t => t.TenantId == tenantId && t.CreatedUtc >= dayStart && t.CreatedUtc < dayEnd);
         d.ClosedToday = await db.Tickets.CountAsync(t => t.TenantId == tenantId && t.ClosedUtc != null && t.ClosedUtc >= dayStart && t.ClosedUtc < dayEnd);
+        d.ResolvedTotal = await db.Tickets.CountAsync(t => t.TenantId == tenantId && (t.Status == TicketStatus.Resolved || t.Status == TicketStatus.Closed));
+        d.OverdueCount = openTickets.Count(t => TicketDue.IsOverdue(t));
+        d.BillingQueueCount = openTickets.Count(t => t.Lane == (int)WorkLane.Office || t.Lane == (int)WorkLane.Supervisor);
+
+        // Category breakdown across open tickets
+        d.ByCategory = RemoteSupport.Shared.TicketSummary.CategoryOrder
+            .Select(v => (
+                Name: TicketService.CategoryName((TicketCategory)v),
+                Count: openTickets.Count(t => (int)t.Category == v),
+                Color: RemoteSupport.Shared.TicketSummary.CategoryColors[v].Fill))
+            .Where(x => x.Count > 0)
+            .OrderByDescending(x => x.Count)
+            .ToList();
+
+        // Team workload across open tickets
+        var staff = await db.Technicians
+            .Where(t => t.TenantId == tenantId && !t.Disabled && t.Role != 0)
+            .OrderBy(t => t.DisplayName)
+            .Select(t => t.DisplayName)
+            .ToListAsync();
+        d.Workload = staff
+            .Select(name => (Name: name, Count: openTickets.Count(t => Assignees.Has(t.AssignedTo, name))))
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(6)
+            .ToList();
+
+        // 7-day opened vs closed trend
+        var localToday = CompanyClock.Now.Date;
+        var trendStart = CompanyClock.ToUtc(localToday.AddDays(-6));
+        var recentOpened = await db.Tickets
+            .Where(t => t.TenantId == tenantId && t.CreatedUtc >= trendStart)
+            .Select(t => t.CreatedUtc).ToListAsync();
+        var recentClosed = await db.Tickets
+            .Where(t => t.TenantId == tenantId && t.ClosedUtc != null && t.ClosedUtc >= trendStart)
+            .Select(t => t.ClosedUtc!.Value).ToListAsync();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        for (int i = -6; i <= 0; i++)
+        {
+            var day = localToday.AddDays(i);
+            var sUtc = CompanyClock.ToUtc(day);
+            var eUtc = CompanyClock.ToUtc(day.AddDays(1));
+            d.Trend7Days.Add((
+                day.ToString("ddd", inv),
+                recentOpened.Count(x => x >= sUtc && x < eUtc),
+                recentClosed.Count(x => x >= sUtc && x < eUtc)
+            ));
+        }
 
         var devices = await db.Devices.Where(x => x.TenantId == tenantId).ToListAsync();
         d.DevicesTotal = devices.Count;

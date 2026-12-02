@@ -118,7 +118,9 @@ function paint(ids, dark, primary, accent){
   const panel = dark ? DARK_PANEL : LIGHT_PANEL;
   const ink   = dark ? DARK_INK   : LIGHT_INK;
   const muted = dark ? DARK_MUTED : LIGHT_MUTED;
-  document.getElementById(ids.banner).style.background = primary;
+  const banner = document.getElementById(ids.banner);
+  banner.style.background = primary;
+  banner.style.color = onColor(primary);
   const body = document.getElementById(ids.body);
   body.style.background = panel; body.style.color = ink;
   ids.muted.forEach(id => { const el = document.getElementById(id); if (el) el.style.color = muted; });
@@ -126,7 +128,7 @@ function paint(ids, dark, primary, accent){
   btn.style.background = accent; btn.style.color = onColor(accent);
   if (ids.row) {
     const row = document.getElementById(ids.row);
-    row.style.background = dark ? DARK_PANEL_HI : '#eef2ff';
+    row.style.background = dark ? DARK_PANEL_HI : '#F3E8FF';
     row.style.color = ink;
   }
 }

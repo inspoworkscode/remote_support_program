@@ -12,7 +12,19 @@ namespace RemoteSupport.Platform.Pages.Portal;
 public sealed class TicketsModel : PortalPage
 {
     private readonly IDbContextFactory<PlatformDb> _dbf;
-    public TicketsModel(TenantService t, IDbContextFactory<PlatformDb> dbf) : base(t) => _dbf = dbf;
+    private readonly TicketService _tickets;
+    private readonly RecurringTaskService _rec;
+    public TicketsModel(TenantService t, IDbContextFactory<PlatformDb> dbf, TicketService tickets, RecurringTaskService rec) : base(t)
+    { _dbf = dbf; _tickets = tickets; _rec = rec; }
+
+    public List<string> Technicians { get; private set; } = new();
+    public List<string> Everyone { get; private set; } = new();
+    public List<string> Kinds { get; private set; } = new();
+    public int[] CategoryOrder => RemoteSupport.Shared.TicketSummary.CategoryOrder
+        .Where(v => JobTypes.CategoryOn(Tenant.JobTypesOff, (TicketCategory)v)).ToArray();
+    public string[] CategoryNames => RemoteSupport.Shared.TicketSummary.CategoryNames;
+    public int PhotosRequired => JobTypes.PhotosInRequired(Tenant.JobTypesOff) ? TicketPhotoService.Required : 0;
+    public string StageId { get; private set; } = "";
 
     public List<Ticket> Tickets { get; private set; } = new();
     public string Filter { get; private set; } = "open";
@@ -230,6 +242,101 @@ public sealed class TicketsModel : PortalPage
             .ThenByDescending(g => g.Tickets.Count)
             .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        Technicians = await db.Technicians
+            .Where(t => t.TenantId == TenantId && !t.Disabled && (t.Role & TenantRoles.Seated) != 0)
+            .OrderBy(t => t.DisplayName).Select(t => t.DisplayName).ToListAsync();
+        Everyone = await db.Technicians
+            .Where(t => t.TenantId == TenantId && !t.Disabled && t.Role != 0)
+            .OrderBy(t => t.DisplayName).Select(t => t.DisplayName).ToListAsync();
+        Kinds = await _rec.KindsAsync(TenantId);
+        StageId = Guid.NewGuid().ToString("N");
         return Page();
+    }
+
+    public async Task<IActionResult> OnGetTaskAsync(int id)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        await using var db = await _dbf.CreateDbContextAsync();
+        var t = await TicketService.VisibleTo(db.Tickets.Where(x => x.TenantId == TenantId), MyRole, Me)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (t == null) return NotFound();
+        var clientName = t.ClientId.HasValue
+            ? await db.Clients.Where(c => c.TenantId == TenantId && c.Id == t.ClientId.Value).Select(c => c.Name).FirstOrDefaultAsync() ?? "—"
+            : "—";
+        var at = t.AppointmentUtc?.Local();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        bool closed = t.Status is TicketStatus.Closed or TicketStatus.Resolved;
+        return new JsonResult(new
+        {
+            id = t.Id,
+            number = t.Number,
+            subject = t.Subject,
+            description = t.Description,
+            category = (int)t.Category,
+            categoryName = TicketService.CategoryName(t.Category),
+            priority = (int)t.Priority,
+            priorityName = RemoteSupport.Shared.TicketSummary.PriorityNames[(int)t.Priority],
+            status = (int)t.Status,
+            statusName = StatusName(t.Status),
+            stage = t.Stage.Length > 0 ? Workflow.Label(t.Stage) : "",
+            clientName,
+            machineName = t.MachineName,
+            assignedTo = t.AssignedTo.Length > 0 ? t.AssignedTo : t.Lane == 1 ? "Billing queue" : t.Lane == 2 ? "Supervisors" : "Unassigned",
+            dueDate = t.DueDate?.ToString("yyyy-MM-dd") ?? "",
+            dueDisplay = t.DueDate is DateTime d ? TicketDue.Say(d) : "—",
+            appointmentDate = at?.ToString("yyyy-MM-dd") ?? "",
+            appointmentTime = at?.ToString("HH:mm") ?? "09:00",
+            appointmentDisplay = t.AppointmentUtc.HasValue ? TicketService.Appointment(t.AppointmentUtc.Value) : "—",
+            siteAddress = t.SiteAddress,
+            createdDisplay = t.CreatedUtc.Local().ToString("d MMM yyyy HH:mm", inv),
+            updatedDisplay = Ago(t.UpdatedUtc),
+            closed,
+            ticketUrl = PortalAddresses.Ticket(t.Number)
+        });
+    }
+
+    public async Task<IActionResult> OnPostEditAsync(int id, string? subject, string? description, int? category,
+        int? priority, string? appointmentDate, string? appointmentTime, bool appointmentShown, string? dueDate, bool dueShown)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        await using (var guard = await _dbf.CreateDbContextAsync())
+            if (!await TicketService.VisibleTo(guard.Tickets.Where(t => t.TenantId == TenantId), MyRole, Me).AnyAsync(t => t.Id == id))
+                return NotFound();
+
+        subject = Request.Form.TryGetValue("subject", out var s) ? s.ToString() : null;
+        description = Request.Form.TryGetValue("description", out var dsc) ? dsc.ToString() : null;
+        DateTime? at = null;
+        string why = "";
+        if (appointmentShown && !string.IsNullOrWhiteSpace(appointmentDate))
+        {
+            var time = string.IsNullOrWhiteSpace(appointmentTime) ? "09:00" : appointmentTime.Trim();
+            if (DateTime.TryParseExact($"{appointmentDate.Trim()} {time}", "yyyy-MM-dd HH:mm",
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var typed))
+                at = CompanyClock.ToUtc(typed);
+            else why = "That appointment date or time could not be read. Choose them again.";
+        }
+        DateTime? due = null;
+        if (why.Length == 0 && dueShown && !TicketDue.TryRead(dueDate, out due))
+            why = "That due date could not be read. Choose it again.";
+
+        if (why.Length == 0)
+            (why, _) = await _tickets.EditAsync(TenantId, id, Me.Length > 0 ? Me : "Office", MyRole,
+                new TicketEdit(subject, description, category, appointmentShown, at, dueShown, due));
+
+        if (why.Length > 0)
+            return BadRequest(new { error = why });
+
+        if (priority is int p and >= 0 and <= 3)
+        {
+            await using var db = await _dbf.CreateDbContextAsync();
+            var t = await db.Tickets.FirstOrDefaultAsync(x => x.TenantId == TenantId && x.Id == id);
+            if (t != null && (int)t.Priority != p)
+            {
+                t.Priority = (TicketPriority)p;
+                t.UpdatedUtc = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
+        }
+        return new JsonResult(new { ok = true });
     }
 }

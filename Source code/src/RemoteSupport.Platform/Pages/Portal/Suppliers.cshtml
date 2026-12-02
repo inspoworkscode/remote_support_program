@@ -2,38 +2,132 @@
 @model RemoteSupport.Platform.Pages.Portal.SuppliersModel
 @{ ViewData["Title"] = "Suppliers"; ViewData["Section"] = "portal"; var own = QuoteService.OwnAddress(Model.Tenant); }
 <section class="portal"><div class="wrap">
-    <h1>Suppliers <span class="pill pill-muted">@Model.Suppliers.Count</span></h1>
-    <p class="muted">Who you ask for quotes. When a quote is requested, tick the suppliers wanted: one goes in To, and several all go in BCC so none sees the others.</p>
+    <div class="page-head-bar">
+        <div>
+            <h1>Suppliers <span class="pill pill-muted">@Model.Suppliers.Count</span></h1>
+            <p class="page-head-sub">Who you ask for quotes. When a quote is requested, tick the suppliers wanted: one goes in To, and several all go in BCC so none sees the others.</p>
+        </div>
+        <div class="page-actions">
+            <button type="button" class="btn" onclick="openQuoteSettingsModal()">Every quote request</button>
+            <button type="button" class="btn" onclick="openSignaturesModal()">Signatures @if (Model.Signatures.Count > 0) { <span class="pill pill-muted" style="margin-left:4px">@Model.Signatures.Count</span> }</button>
+            @if (Model.CanEdit)
+            {
+                <button type="button" class="btn btn-accent" onclick="openSupNew()">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    New supplier
+                </button>
+            }
+        </div>
+    </div>
     @if (!string.IsNullOrEmpty(Model.Message)) { <div class="alert alert-ok">@Model.Message</div> }
     @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
     @if (!Model.CanEdit) { <div class="alert alert-warn">The office administrator, a supervisor or the owner can change suppliers.</div> }
 
-    <div class="card form" style="margin-bottom:18px">
-        <div style="font-weight:700;font-size:17px">Every quote request</div>
-        @if (Model.CanEdit)
-        {
-            <form method="post" asp-page-handler="Settings" style="max-width:640px;margin-top:10px">
-                <label>Your own address — goes in To when several suppliers are asked</label>
-                <input name="quoteTo" type="email" value="@Model.Tenant.QuoteToAddress" placeholder="@(Model.Tenant.SupportEmail.Length > 0 ? Model.Tenant.SupportEmail : "e.g. accounts@yourcompany.co.za")">
-                <p class="muted" style="font-size:13px;margin:4px 0 0">@(Model.Tenant.QuoteToAddress.Length == 0 && Model.Tenant.SupportEmail.Length > 0 ? $"Left empty, your support address ({Model.Tenant.SupportEmail}) is used." : "An email with nothing in To is often treated as spam, so the suppliers go in BCC and this goes in To.")</p>
-                <label>Delivery address</label>
-                <textarea name="delivery" rows="4" placeholder="Where parts are delivered">@Model.Tenant.QuoteDeliveryAddress</textarea>
-                <p class="muted" style="font-size:13px;margin:4px 0 0">Every request asks what the delivery fee would be@(Model.Tenant.QuoteDeliveryAddress.Length > 0 ? ", for delivery to this address" : ""), whether each item is in stock, and the ETA — how soon each item can be delivered.</p>
-                <div class="actions"><button class="btn btn-accent" type="submit">Save</button></div>
+    @if (Model.Similar.Count > 0)
+    {
+        <div class="alert alert-warn">
+            <strong>"@Model.Pending.Name"</strong> looks like a supplier already on the list:
+            @foreach (var s in Model.Similar) { <div>@s.Name — @s.Email</div> }
+            <form method="post" asp-page-handler="Add" style="margin-top:8px">
+                <input type="hidden" name="confirmNew" value="true">
+                <input type="hidden" name="name" value="@Model.Pending.Name"><input type="hidden" name="email" value="@Model.Pending.Email">
+                <input type="hidden" name="contactPerson" value="@Model.Pending.ContactPerson"><input type="hidden" name="phone" value="@Model.Pending.Phone">
+                <button class="btn btn-sm btn-accent" type="submit">No — it is different. Add "@Model.Pending.Name"</button>
             </form>
+        </div>
+    }
+
+    <div class="card" style="padding:0;margin-bottom:18px">
+        <div class="card-head" style="padding:14px 18px;margin-bottom:0">
+            <div>
+                <h3 style="margin:0;font-size:17px">Suppliers List</h3>
+                <p class="muted" style="font-size:12px;margin:2px 0 0">View or edit supplier contact details</p>
+            </div>
+        </div>
+        @if (Model.Suppliers.Count == 0)
+        {
+            <div class="empty-state">
+                <p class="empty-title">No Suppliers Yet</p>
+                <p class="empty-sub">Add your first supplier to include them in quote requests.</p>
+                @if (Model.CanEdit)
+                {
+                    <button type="button" class="btn btn-accent" onclick="openSupNew()">+ New supplier</button>
+                }
+            </div>
         }
         else
         {
-            <p>To, when several are asked: @(own.Length > 0 ? own : "not set")</p>
-            <p>Delivery address: @(Model.Tenant.QuoteDeliveryAddress.Length > 0 ? Model.Tenant.QuoteDeliveryAddress.Replace("\n", ", ") : "not set")</p>
+            <div class="table-scroll">
+                <table style="border:0;border-radius:0;box-shadow:none">
+                    <tr><th>Name</th><th>Email address</th><th>Contact person</th><th>Phone</th><th style="text-align:right">Actions</th></tr>
+                    @foreach (var s in Model.Suppliers)
+                    {
+                        <tr>
+                            <td><strong>@s.Name</strong></td>
+                            <td>@s.Email</td>
+                            <td>@(s.ContactPerson.Length > 0 ? s.ContactPerson : "—")</td>
+                            <td>@(s.Phone.Length > 0 ? s.Phone : "—")</td>
+                            <td class="t-go" style="text-align:right">
+                                <div class="t-go-actions">
+                                    <button type="button" class="btn btn-sm" onclick="openSupView(@s.Id)">View</button>
+                                    @if (Model.CanEdit)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-accent" onclick="openSupEdit(@s.Id)">Edit</button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </table>
+            </div>
         }
     </div>
 
-    @* Signatures (Clint, 2026-10-06): text, an image, or both; each line its own font, size and colour.
-       With more than one, Request quote asks which — the one the person used last ticked. *@
-    <div class="card form" id="signatures" style="margin-bottom:18px;max-width:none">
-        <div style="font-weight:700;font-size:17px">Signatures</div>
-        <p class="muted" style="font-size:13px;margin:4px 0 0">How a quote request is signed: text, an image, or both. With more than one, whoever requests a quote chooses theirs, and the one they used last is already ticked.</p>
+    <dialog id="quoteSettingsModal" class="moda-dialog moda-dialog-lg" aria-labelledby="qsTitle">
+        <div class="moda-dialog-head">
+            <div>
+                <h3 id="qsTitle">Every quote request</h3>
+                <p class="muted" style="font-size:12.5px;margin:2px 0 0">Default To address and delivery address for quote emails</p>
+            </div>
+            <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeQuoteSettingsModal()">&times;</button>
+        </div>
+        <div class="moda-dialog-body">
+            @if (Model.CanEdit)
+            {
+                <form method="post" asp-page-handler="Settings" class="form">
+                    <label>Your own address — goes in To when several suppliers are asked</label>
+                    <input name="quoteTo" type="email" value="@Model.Tenant.QuoteToAddress" placeholder="@(Model.Tenant.SupportEmail.Length > 0 ? Model.Tenant.SupportEmail : "e.g. accounts@yourcompany.co.za")">
+                    <p class="muted" style="font-size:13px;margin:4px 0 0">@(Model.Tenant.QuoteToAddress.Length == 0 && Model.Tenant.SupportEmail.Length > 0 ? $"Left empty, your support address ({Model.Tenant.SupportEmail}) is used." : "An email with nothing in To is often treated as spam, so the suppliers go in BCC and this goes in To.")</p>
+                    <label>Delivery address</label>
+                    <textarea name="delivery" rows="4" placeholder="Where parts are delivered">@Model.Tenant.QuoteDeliveryAddress</textarea>
+                    <p class="muted" style="font-size:13px;margin:4px 0 0">Every request asks what the delivery fee would be@(Model.Tenant.QuoteDeliveryAddress.Length > 0 ? ", for delivery to this address" : ""), whether each item is in stock, and the ETA — how soon each item can be delivered.</p>
+                    <div class="moda-dialog-foot">
+                        <button type="button" class="btn" onclick="closeQuoteSettingsModal()">Cancel</button>
+                        <button class="btn btn-accent btn-lg" type="submit">Save</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="task-view-grid">
+                    <div class="task-view-item"><label>To address</label><div>@(own.Length > 0 ? own : "Not set")</div></div>
+                    <div class="task-view-item"><label>Delivery address</label><div>@(Model.Tenant.QuoteDeliveryAddress.Length > 0 ? Model.Tenant.QuoteDeliveryAddress.Replace("\n", ", ") : "Not set")</div></div>
+                </div>
+                <div class="moda-dialog-foot"><button type="button" class="btn" onclick="closeQuoteSettingsModal()">Close</button></div>
+            }
+        </div>
+    </dialog>
+
+    @* Signatures (Clint, 2026-10-06): text, an image, or both; each line its own font, size and colour. *@
+    <dialog id="signaturesModal" class="moda-dialog moda-dialog-lg" aria-labelledby="sigModalTitle">
+        <div class="moda-dialog-head">
+            <div>
+                <h3 id="sigModalTitle">Signatures</h3>
+                <p class="muted" style="font-size:12.5px;margin:2px 0 0">How a quote request is signed: text, an image, or both.</p>
+            </div>
+            <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeSignaturesModal()">&times;</button>
+        </div>
+        <div class="moda-dialog-body form" id="signatures">
         @if (Model.Signatures.Count == 0 && Model.Editing == null)
         {
             <p style="margin-top:10px">No signatures yet. Requests are signed with the person's name and the company's.</p>
@@ -168,67 +262,133 @@
             })();
             </script>
         }
-    </div>
+        </div>
+    </dialog>
 
-    @if (Model.CanEdit)
-    {
-        <details class="card form" style="margin-bottom:18px" open="@(Model.Suppliers.Count == 0 || Model.Pending.Name.Length > 0)">
-            <summary style="cursor:pointer;font-weight:700;font-size:17px">Add a supplier</summary>
-            @if (Model.Similar.Count > 0)
-            {
-                <div class="alert alert-warn">
-                    <strong>"@Model.Pending.Name"</strong> looks like a supplier already on the list:
-                    @foreach (var s in Model.Similar) { <div>@s.Name — @s.Email</div> }
-                    <form method="post" asp-page-handler="Add" style="margin-top:8px">
-                        <input type="hidden" name="confirmNew" value="true">
-                        <input type="hidden" name="name" value="@Model.Pending.Name"><input type="hidden" name="email" value="@Model.Pending.Email">
-                        <input type="hidden" name="contactPerson" value="@Model.Pending.ContactPerson"><input type="hidden" name="phone" value="@Model.Pending.Phone">
-                        <button class="btn btn-sm btn-accent" type="submit">No — it is different. Add "@Model.Pending.Name"</button>
-                    </form>
-                </div>
-            }
-            <form method="post" asp-page-handler="Add" style="max-width:640px;margin-top:10px">
-                <div class="row">
-                    <div><label>Name</label><input name="name" required value="@Model.Pending.Name"></div>
-                    <div><label>Email address</label><input name="email" type="email" required value="@Model.Pending.Email"></div>
-                </div>
-                <div class="row">
-                    <div><label>Contact person (optional)</label><input name="contactPerson" value="@Model.Pending.ContactPerson"></div>
-                    <div><label>Phone (optional)</label><input name="phone" value="@Model.Pending.Phone"></div>
-                </div>
-                <div class="actions"><button class="btn btn-accent" type="submit">Add supplier</button></div>
-            </form>
-            <p class="muted" style="font-size:13px;margin-top:10px">The same name in another order, or the same address, is never added twice.</p>
-        </details>
-    }
-
-    @if (Model.Suppliers.Count == 0) { <div class="card">No suppliers yet.@(Model.CanEdit ? " Add the first one above." : "")</div> }
-    else
-    {
-        <table>
-            <tr><th>Name</th><th>Email address</th><th>Contact person</th><th>Phone</th>@if (Model.CanEdit) { <th></th> }</tr>
-            @foreach (var s in Model.Suppliers)
-            {
-                if (Model.CanEdit)
-                {
-                    var f = $"sup{s.Id}";
-                    <tr>
-                        <td><input form="@f" name="name" value="@s.Name" required style="width:100%;min-width:140px;padding:6px;border:1px solid var(--line);border-radius:8px"></td>
-                        <td><input form="@f" name="email" type="email" value="@s.Email" required style="width:100%;min-width:180px;padding:6px;border:1px solid var(--line);border-radius:8px"></td>
-                        <td><input form="@f" name="contactPerson" value="@s.ContactPerson" style="width:100%;min-width:120px;padding:6px;border:1px solid var(--line);border-radius:8px"></td>
-                        <td><input form="@f" name="phone" value="@s.Phone" style="width:100%;min-width:110px;padding:6px;border:1px solid var(--line);border-radius:8px"></td>
-                        <td style="white-space:nowrap">
-                            <form method="post" asp-page-handler="Save" id="@f" class="inline"><input type="hidden" name="supplierId" value="@s.Id"><button class="btn btn-sm" type="submit">Save</button></form>
-                            <form method="post" asp-page-handler="Remove" class="inline" onsubmit="return confirm('Take @s.Name off the list? Tickets that asked them keep saying so.')">
-                                <input type="hidden" name="supplierId" value="@s.Id"><button class="btn btn-sm btn-danger" type="submit">Remove</button></form>
-                        </td>
-                    </tr>
-                }
-                else
-                {
-                    <tr><td><strong>@s.Name</strong></td><td>@s.Email</td><td>@(s.ContactPerson.Length > 0 ? s.ContactPerson : "—")</td><td>@(s.Phone.Length > 0 ? s.Phone : "—")</td></tr>
-                }
-            }
-        </table>
-    }
 </div></section>
+
+<dialog id="supModal" class="moda-dialog moda-dialog-lg" aria-labelledby="smTitle">
+    <div class="moda-dialog-head">
+        <div>
+            <h3 id="smTitle">New supplier</h3>
+            <p class="muted" id="smSub" style="font-size:12.5px;margin:2px 0 0"></p>
+        </div>
+        <button type="button" class="moda-dialog-close" aria-label="Close" onclick="closeSupModal()">&times;</button>
+    </div>
+    <div class="moda-dialog-body">
+        <div id="smError" class="alert alert-bad" style="display:none"></div>
+
+        <div id="smView" style="display:none">
+            <div class="task-view-grid">
+                <div class="task-view-item"><label>Supplier name</label><div id="svName">—</div></div>
+                <div class="task-view-item"><label>Email address</label><div id="svEmail">—</div></div>
+                <div class="task-view-item"><label>Contact person</label><div id="svContact">—</div></div>
+                <div class="task-view-item"><label>Phone</label><div id="svPhone">—</div></div>
+            </div>
+            <div class="moda-dialog-foot">
+                <button type="button" class="btn" onclick="closeSupModal()">Close</button>
+                @if (Model.CanEdit)
+                {
+                    <button type="button" class="btn btn-accent" onclick="openSupEdit(window._smCurrentId)">Edit</button>
+                }
+            </div>
+        </div>
+
+        <div id="smFormWrap" style="display:none">
+            <form method="post" asp-page-handler="Add" class="form" id="smForm">
+                <input type="hidden" name="supplierId" id="sfId" value="0">
+                <div class="row">
+                    <div><label>Name</label><input name="name" id="sfName" required></div>
+                    <div><label>Email address</label><input name="email" id="sfEmail" type="email" required></div>
+                </div>
+                <div class="row">
+                    <div><label>Contact person (optional)</label><input name="contactPerson" id="sfContact"></div>
+                    <div><label>Phone (optional)</label><input name="phone" id="sfPhone"></div>
+                </div>
+                <div class="moda-dialog-foot">
+                    <button type="button" class="btn" onclick="closeSupModal()">Cancel</button>
+                    <button class="btn btn-accent btn-lg" type="submit" id="sfSubmitBtn">Add supplier</button>
+                </div>
+            </form>
+            <form method="post" asp-page-handler="Remove" id="smRemoveForm" style="display:none;margin-top:10px" onsubmit="return confirm('Take this supplier off the list? Tickets that asked them keep saying so.')">
+                <input type="hidden" name="supplierId" id="sfRemoveId" value="0">
+                <button class="btn btn-sm btn-danger" type="submit">Remove supplier</button>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+<script>
+const qsDlg = document.getElementById('quoteSettingsModal');
+const sigDlg = document.getElementById('signaturesModal');
+function openQuoteSettingsModal(){ if (!qsDlg.open) qsDlg.showModal(); }
+function closeQuoteSettingsModal(){ if (qsDlg.open) qsDlg.close(); }
+qsDlg.addEventListener('click', function(e){ if (e.target === qsDlg) closeQuoteSettingsModal(); });
+function openSignaturesModal(){ if (!sigDlg.open) sigDlg.showModal(); }
+function closeSignaturesModal(){ if (sigDlg.open) sigDlg.close(); }
+sigDlg.addEventListener('click', function(e){ if (e.target === sigDlg) closeSignaturesModal(); });
+@if (Model.Editing != null) { <text>openSignaturesModal();</text> }
+
+const smDlg = document.getElementById('supModal');
+function closeSupModal(){ if (smDlg.open) smDlg.close(); }
+smDlg.addEventListener('click', function(e){ if (e.target === smDlg) closeSupModal(); });
+function smShow(panel, title, sub){
+  document.getElementById('smView').style.display = panel === 'view' ? 'block' : 'none';
+  document.getElementById('smFormWrap').style.display = panel === 'form' ? 'block' : 'none';
+  document.getElementById('smTitle').textContent = title;
+  document.getElementById('smSub').textContent = sub || '';
+  const err = document.getElementById('smError'); err.style.display = 'none'; err.textContent = '';
+  if (!smDlg.open) smDlg.showModal();
+}
+function openSupNew(){
+  document.getElementById('smForm').action = '/portal/suppliers?handler=Add';
+  document.getElementById('sfId').value = '0';
+  document.getElementById('sfName').value = '';
+  document.getElementById('sfEmail').value = '';
+  document.getElementById('sfContact').value = '';
+  document.getElementById('sfPhone').value = '';
+  document.getElementById('sfSubmitBtn').textContent = 'Add supplier';
+  document.getElementById('smRemoveForm').style.display = 'none';
+  smShow('form', 'New supplier', 'Add a supplier for quote requests');
+}
+async function smFetch(id){
+  const res = await fetch('/portal/suppliers?handler=Supplier&id=' + encodeURIComponent(id));
+  if (!res.ok) throw new Error('Could not load supplier.');
+  return await res.json();
+}
+async function openSupView(id){
+  window._smCurrentId = id;
+  smShow('view', 'Supplier details', 'Loading…');
+  try {
+    const s = await smFetch(id);
+    document.getElementById('smTitle').textContent = s.name;
+    document.getElementById('smSub').textContent = s.email;
+    document.getElementById('svName').textContent = s.name || '—';
+    document.getElementById('svEmail').textContent = s.email || '—';
+    document.getElementById('svContact').textContent = s.contactPerson || '—';
+    document.getElementById('svPhone').textContent = s.phone || '—';
+  } catch (e) {
+    const err = document.getElementById('smError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+async function openSupEdit(id){
+  window._smCurrentId = id;
+  smShow('form', 'Edit supplier', 'Loading…');
+  try {
+    const s = await smFetch(id);
+    document.getElementById('smTitle').textContent = 'Edit: ' + s.name;
+    document.getElementById('smSub').textContent = 'Update supplier details';
+    document.getElementById('smForm').action = '/portal/suppliers?handler=Save';
+    document.getElementById('sfId').value = s.id;
+    document.getElementById('sfRemoveId').value = s.id;
+    document.getElementById('sfName').value = s.name || '';
+    document.getElementById('sfEmail').value = s.email || '';
+    document.getElementById('sfContact').value = s.contactPerson || '';
+    document.getElementById('sfPhone').value = s.phone || '';
+    document.getElementById('sfSubmitBtn').textContent = 'Save changes';
+    document.getElementById('smRemoveForm').style.display = s.canEdit ? 'block' : 'none';
+  } catch (e) {
+    const err = document.getElementById('smError'); err.textContent = e.message; err.style.display = 'block';
+  }
+}
+</script>

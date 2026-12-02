@@ -1,15 +1,20 @@
 @page "/portal/tickets/new"
 @model RemoteSupport.Platform.Pages.Portal.NewTicketModel
 @{ ViewData["Title"] = "New ticket"; ViewData["Section"] = "portal"; }
-<section class="portal"><div class="wrap">
-    <p><a href="/portal/tickets">← Back to tickets</a></p>
-    <h1>New ticket</h1>
-    <p class="muted">Anyone in the office can raise a job and assign it to the right person.</p>
-    @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
+<section class="portal"><div class="wrap moda-modal-page">
+    <div class="moda-modal-card">
+        <div class="moda-dialog-head">
+            <div>
+                <h3>New ticket</h3>
+                <p class="muted" style="font-size:12.5px;margin:2px 0 0">Anyone in the office can raise a job and assign it to the right person.</p>
+            </div>
+            <a class="moda-dialog-close" href="/portal/tickets" aria-label="Close" title="Back to tickets">&times;</a>
+        </div>
+        <div class="moda-dialog-body">
+            @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-bad">@Model.Error</div> }
 
-    @* "form" is what stacks each label over its box and makes the boxes full width. The page went
-       without it until 2026-09-28, and every label sat squeezed on the line beside its box. *@
-    <form method="post" class="card form" style="max-width:860px">
+            @* "form" is what stacks each label over its box and makes the boxes full width. *@
+            <form method="post" class="form">
         <h3>Type of job</h3>
         @* Each category in its own colour, the chosen one filled with a tick (Clint, 2026-10-09: the wrong one had
            been chosen because the old grey strip did not show it enough). Colours: TicketSummary.CategoryColors. *@
@@ -112,8 +117,13 @@
             <p class="muted" id="photoNote" style="font-size:13px;margin-top:8px"></p>
         </div>
 
-        <div class="actions"><button class="btn btn-accent btn-lg" type="submit">Create ticket</button></div>
+        <div class="moda-dialog-foot">
+            <a class="btn" href="/portal/tickets">Cancel</a>
+            <button class="btn btn-accent btn-lg" type="submit">Create ticket</button>
+        </div>
     </form>
+        </div>
+    </div>
 </div></section>
 
 <script src="/photos.js?v=@RemoteSupport.Platform.Services.BuildStamp.Value"></script>

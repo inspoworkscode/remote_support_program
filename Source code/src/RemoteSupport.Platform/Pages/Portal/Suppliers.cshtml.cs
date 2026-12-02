@@ -131,4 +131,21 @@ public sealed class SuppliersModel : PortalPage
         if (err.Length > 0) Error = err; else Message = "Removed from the list. Tickets that asked them still say so.";
         return await Render();
     }
+
+    public async Task<IActionResult> OnGetSupplierAsync(int id)
+    {
+        if (!await LoadAsync()) return Unauthorized();
+        var list = await _quotes.SuppliersAsync(TenantId);
+        var s = list.FirstOrDefault(x => x.Id == id);
+        if (s == null) return NotFound();
+        return new JsonResult(new
+        {
+            id = s.Id,
+            name = s.Name,
+            email = s.Email,
+            contactPerson = s.ContactPerson,
+            phone = s.Phone,
+            canEdit = CanEdit
+        });
+    }
 }

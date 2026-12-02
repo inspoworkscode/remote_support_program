@@ -149,125 +149,175 @@ public sealed class DashboardForm : Form
 
         Image? logo = null;
         try { if (_brand.HasLogo) logo = Image.FromFile(_brand.LogoPath); } catch { }
-        var header = new BrandHeader(_t, logo, _brand.CompanyName, $"Technician Console — {_link.DisplayName}", 84);
-        Controls.Add(header);
 
-        _statusPill = new Pill(_t, "connecting…", _t.WarnBg, _t.WarnText) { Width = 190, Height = 26, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-        header.Controls.Add(_statusPill);
-        // Wide enough for "Tickets (99)", measured (§30), so the header does not shuffle when an
-        // @mention arrives and the count appears.
-        var ticketsWidth = Math.Max(110, TextRenderer.MeasureText("Tickets (99)", _t.ButtonFont).Width + 36);
-        _ticketsBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Tickets", Size = new Size(ticketsWidth, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        // ---- Portal-style Left Sidebar (matches web portal layout) ----
+        var sideBar = new Panel { Dock = DockStyle.Left, Width = 228, BackColor = _t.Surface };
+        sideBar.Paint += (_, e) =>
+        {
+            using var pen = new Pen(_t.CardBorder);
+            e.Graphics.DrawLine(pen, sideBar.Width - 1, 0, sideBar.Width - 1, sideBar.Height);
+        };
+
+        var sideBrand = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = _t.Surface, Padding = new Padding(14, 10, 14, 10) };
+        sideBrand.Paint += (_, e) =>
+        {
+            using var pen = new Pen(_t.CardBorder);
+            e.Graphics.DrawLine(pen, 0, sideBrand.Height - 1, sideBrand.Width, sideBrand.Height - 1);
+            if (logo != null)
+            {
+                int h = 34, w = Math.Max(28, Math.Min(180, (int)Math.Round(logo.Width * (h / (double)logo.Height))));
+                e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                e.Graphics.DrawImage(logo, 14, (sideBrand.Height - h) / 2, w, h);
+            }
+            else
+            {
+                using var bg = new SolidBrush(_t.Accent);
+                var mark = new Rectangle(14, 14, 32, 32);
+                using var path = new System.Drawing.Drawing2D.GraphicsPath();
+                int r = 8;
+                path.AddArc(mark.X, mark.Y, r, r, 180, 90);
+                path.AddArc(mark.Right - r, mark.Y, r, r, 270, 90);
+                path.AddArc(mark.Right - r, mark.Bottom - r, r, r, 0, 90);
+                path.AddArc(mark.X, mark.Bottom - r, r, r, 90, 90);
+                path.CloseFigure();
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(bg, path);
+                using var wf = new Font("Segoe UI", 10f, FontStyle.Bold);
+                using var wb = new SolidBrush(Color.White);
+                e.Graphics.DrawString("RS", wf, wb, mark, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+                using var tf = new Font("Segoe UI", 10f, FontStyle.Bold);
+                using var tb = new SolidBrush(_t.Ink);
+                e.Graphics.DrawString(_brand.CompanyName, tf, tb, new RectangleF(54, 12, sideBrand.Width - 62, 20), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+                using var sf = new Font("Segoe UI", 8f, FontStyle.Regular);
+                using var sb = new SolidBrush(_t.Muted);
+                e.Graphics.DrawString("Technician Console", sf, sb, new RectangleF(54, 31, sideBrand.Width - 62, 16), new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+            }
+        };
+        sideBar.Controls.Add(sideBrand);
+
+        var sideNav = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(12, 14, 12, 12), AutoScroll = true };
+        sideBar.Controls.Add(sideNav);
+        sideNav.BringToFront();
+
+        // Active "Console" pill matching the portal's active sidebar item
+        var navConsole = new Panel { Height = 38, BackColor = _t.IsDark ? Color.FromArgb(40, 135, 38, 240) : Color.FromArgb(243, 232, 255) };
+        navConsole.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var rf = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            using var rb = new SolidBrush(_t.Accent);
+            e.Graphics.DrawString("  Console", rf, rb, new RectangleF(10, 0, navConsole.Width - 16, navConsole.Height), new StringFormat { LineAlignment = StringAlignment.Center });
+        };
+
+        int navBtnH = ButtonHeight(_t.ButtonFont, 12);
+        _ticketsBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Tickets", Height = navBtnH };
         _ticketsBtn.Click += (_, _) => OpenTickets();
-        header.Controls.Add(_ticketsBtn);
-        // Latest activity (2026-10-26, HANDOVER §164), beside Tickets: what was posted on the tickets, newest first. The
-        // count is what is new since I last looked; measured for its widest wording so the header does not shuffle.
-        var activityWidth = TextRenderer.MeasureText("Latest activity (99+)", _t.ButtonFont).Width + 36;
-        _activityBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Latest activity", Size = new Size(activityWidth, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        _activityBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Latest activity", Height = navBtnH };
         _activityBtn.Click += (_, _) => ShowActivity();
-        header.Controls.Add(_activityBtn);
         _activityTip.SetToolTip(_activityBtn, "Every update on the tickets as it is posted — comments, stage changes, customer replies, assignments");
-        // Office chat (3.8.1): people at the office, not customers — the customer chat is the card on
-        // the right. Measured for its widest wording, like Tickets.
-        var chatWidth = Math.Max(120, TextRenderer.MeasureText("Office chat (99)", _t.ButtonFont).Width + 36);
-        _staffChatBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Office chat", Size = new Size(chatWidth, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        _staffChatBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Office chat", Height = navBtnH };
         _staffChatBtn.Click += (_, _) => _staffChat.ShowFor();
-        header.Controls.Add(_staffChatBtn);
-        // Website chat (3.8.3): visitors to the company's own website. Shown only while the company has
-        // it switched on, so a console that does not use it has one button fewer. Measured for its
-        // widest wording, like the others (§30).
-        var webWidth = TextRenderer.MeasureText("Website chat (99)", _t.ButtonFont).Width + 36;
-        _webChatBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Website chat", Size = new Size(webWidth, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right, Visible = false };
+        _webChatBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Website chat", Height = navBtnH, Visible = false };
         _webChatBtn.Click += (_, _) => _webChat.ShowFor();
-        header.Controls.Add(_webChatBtn);
-        // The knowledge base (3.8.5) — Clint: "an option on all user's dashboards". It lives in the
-        // browser, where articles are written with pictures; this signs them straight in to it.
-        _kbBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Knowledge base", Size = new Size(TextRenderer.MeasureText("Knowledge base", _t.ButtonFont).Width + 36, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        _kbBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Knowledge base", Height = navBtnH };
         _kbBtn.Click += (_, _) => _link.RequestPortalLink("/portal/kb");
-        header.Controls.Add(_kbBtn);
-        // The free version's way to the full one (Stage G, 2026-10-06): the portal's Upgrade page, signed straight in.
-        _upgradeBtn = new RoundButton(_t, BtnStyle.Accent) { Text = "Upgrade", Size = new Size(TextRenderer.MeasureText("Upgrade", _t.ButtonFont).Width + 36, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right, Visible = false };
+        _upgradeBtn = new RoundButton(_t, BtnStyle.Accent) { Text = "Upgrade", Height = navBtnH, Visible = false };
         _upgradeBtn.Click += (_, _) => _link.RequestPortalLink("/portal/upgrade");
-        header.Controls.Add(_upgradeBtn);
-        // Auto-update (2026-10-16, stage E): shown only while a newer console is ready. A restart takes it — the check at start
-        // updates before the sign-in window — so it asks first, and warns when that would end a session.
-        _updateBtn = new RoundButton(_t, BtnStyle.Accent) { Text = "Update ready", Size = new Size(TextRenderer.MeasureText("Update ready", _t.ButtonFont).Width + 36, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right, Visible = false };
+        _updateBtn = new RoundButton(_t, BtnStyle.Accent) { Text = "Update ready", Height = navBtnH, Visible = false };
         _updateBtn.Click += (_, _) => RestartToUpdate();
-        header.Controls.Add(_updateBtn);
-        // Booking a machine in at the counter stays in the console. It used to live inside
-        // TicketsForm, which nothing opens any more, so without this the console lost its ability
-        // to raise a job at all — and Clint asked for BOTH ways of booking a workshop machine in.
-        _newTicketBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "New ticket", Size = new Size(126, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+
+        sideNav.Controls.AddRange(new Control[] { navConsole, _ticketsBtn, _activityBtn, _staffChatBtn, _webChatBtn, _kbBtn, _upgradeBtn, _updateBtn });
+
+        var sideFoot = new Panel { Dock = DockStyle.Bottom, Height = 44, BackColor = _t.Surface, Padding = new Padding(14, 0, 14, 0) };
+        sideFoot.Paint += (_, e) =>
+        {
+            using var pen = new Pen(_t.CardBorder);
+            e.Graphics.DrawLine(pen, 0, 0, sideFoot.Width, 0);
+            using var sf = new Font("Segoe UI", 8.5f, FontStyle.Regular);
+            using var sb = new SolidBrush(_t.Muted);
+            e.Graphics.DrawString("RemoteSupport Console", sf, sb, new RectangleF(14, 0, sideFoot.Width - 36, sideFoot.Height), new StringFormat { LineAlignment = StringAlignment.Center });
+            using var dot = new SolidBrush(_t.Accent);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.FillEllipse(dot, sideFoot.Width - 22, (sideFoot.Height - 8) / 2, 8, 8);
+        };
+        sideBar.Controls.Add(sideFoot);
+
+        // ---- Portal-style Clean Top Header Bar ----
+        var topBar = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = _t.Surface };
+        topBar.Paint += (_, e) =>
+        {
+            using var pen = new Pen(_t.CardBorder);
+            e.Graphics.DrawLine(pen, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
+            using var tf = new Font("Segoe UI", 11f, FontStyle.Bold);
+            using var tb = new SolidBrush(_t.Ink);
+            e.Graphics.DrawString($"{_brand.CompanyName}  ·  {_link.DisplayName}", tf, tb, new RectangleF(20, 0, Math.Max(120, _newTicketBtn.Left - 32), topBar.Height),
+                new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap });
+        };
+
+        _statusPill = new Pill(_t, "connecting…", _t.WarnBg, _t.WarnText) { Width = 170, Height = 26, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        topBar.Controls.Add(_statusPill);
+        _newTicketBtn = new RoundButton(_t, BtnStyle.Accent) { Text = "+ New ticket", Size = new Size(134, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         _newTicketBtn.Click += (_, _) => NewTicket();
-        header.Controls.Add(_newTicketBtn);
-        // Their own light or dark, the same setting as the portal's switch. Worded as the thing it
-        // DOES, like the portal's — "Light mode" on a dark console — and wide enough for either
-        // wording, measured, so the header does not shuffle when it flips.
-        var modeWidth = new[] { "Light mode", "Dark mode" }.Max(s => TextRenderer.MeasureText(s, _t.ButtonFont).Width) + 36;
+        topBar.Controls.Add(_newTicketBtn);
+        var modeWidth = new[] { "Light mode", "Dark mode" }.Max(s => TextRenderer.MeasureText(s, _t.ButtonFont).Width) + 34;
         _modeBtn = new RoundButton(_t, BtnStyle.Neutral) { Size = new Size(modeWidth, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         _modeBtn.Click += async (_, _) => await SwitchAppearance();
-        header.Controls.Add(_modeBtn);
+        topBar.Controls.Add(_modeBtn);
         ShowModeOffer();
-        // The ding and the ring (2026-10-07), muted or not on this PC. A bell, not words: the header
-        // was already full, and "Mute sounds" in words pushed Light/Dark off it on a 1920 px screen at
-        // 150%. The tooltip and the tray menu carry the words. Square, from the button's own height.
         int soundSide = ButtonHeight(_t.ButtonFont, 10);
         _soundBtn = new RoundButton(_t, BtnStyle.Neutral) { Size = new Size(soundSide + 8, soundSide), Anchor = AnchorStyles.Top | AnchorStyles.Right, AccessibleName = "Mute sounds" };
         _soundBtn.Click += (_, _) => Sounds.Muted = !Sounds.Muted;
-        header.Controls.Add(_soundBtn);
+        topBar.Controls.Add(_soundBtn);
         Sounds.MutedChanged += ShowSoundOffer;
         ShowSoundOffer();
-        // Sign out (technicians, 2026-09-30: "there is also no logout for technicians. closing the
-        // console simply minimizes it"). The X still goes to the tray, on purpose — see BuildTray —
-        // so this is the visible way out: back to the sign-in window, username already filled in.
-        // Far right, where a sign-out is looked for; measured for its words (§30).
-        _signOutBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Sign out", Size = new Size(TextRenderer.MeasureText("Sign out", _t.ButtonFont).Width + 36, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        _signOutBtn = new RoundButton(_t, BtnStyle.Neutral) { Text = "Sign out", Size = new Size(TextRenderer.MeasureText("Sign out", _t.ButtonFont).Width + 34, ButtonHeight(_t.ButtonFont, 10)), Anchor = AnchorStyles.Top | AnchorStyles.Right };
         _signOutBtn.Click += (_, _) => SignOut();
-        header.Controls.Add(_signOutBtn);
+        topBar.Controls.Add(_signOutBtn);
+
         void LayoutHeader()
         {
-            _signOutBtn.Left = header.Width - _signOutBtn.Width - 20;
-            _signOutBtn.Top = (header.Height - _signOutBtn.Height) / 2;
-            _statusPill.Left = _signOutBtn.Left - _statusPill.Width - 14;
-            _statusPill.Top = (header.Height - _statusPill.Height) / 2;
-            // Right to left, each beside the last one SHOWN: the free version (2026-10-06) hides the
-            // ticket, chat and knowledge-base buttons, and a gap where each was would read as a fault.
-            int top = (header.Height - _ticketsBtn.Height) / 2;
-            int next = _statusPill.Left - 4;
-            foreach (var b in new[] { _updateBtn, _upgradeBtn, _ticketsBtn, _activityBtn, _staffChatBtn, _webChatBtn, _kbBtn, _newTicketBtn })
+            // Lay out sidebar items vertically
+            int sy = 12;
+            int sw = sideNav.ClientSize.Width - 24;
+            foreach (Control c in new Control[] { navConsole, _ticketsBtn, _activityBtn, _staffChatBtn, _webChatBtn, _kbBtn, _upgradeBtn, _updateBtn })
             {
-                bool shown = b == _updateBtn ? _updateReady : b == _upgradeBtn ? _free : !_free && (b != _webChatBtn || _webChatShown);
-                b.Visible = shown;
+                bool shown = c == navConsole ? true
+                    : c == _updateBtn ? _updateReady
+                    : c == _upgradeBtn ? _free
+                    : !_free && (c != _webChatBtn || _webChatShown);
+                c.Visible = shown;
                 if (!shown) continue;
-                b.Left = next - b.Width - 10;
-                b.Top = top;
-                next = b.Left;
+                c.SetBounds(12, sy, Math.Max(140, sw), c.Height);
+                sy += c.Height + 8;
             }
-            // Mute sounds steps out second, Light/Dark first: both are on the tray menu too.
-            _soundBtn.Left = next - _soundBtn.Width - 10;
-            _soundBtn.Top = top;
-            // The free version has no chat and no calls, so nothing to mute. Flags, never Visible read
-            // back: Visible reads false for every control until the window is on screen, and the first
-            // layout runs before that — it hid Light/Dark for good on a window never resized after.
-            bool soundShown = !_free && _soundBtn.Left >= header.TextLeft + HeaderWordsRoom;
-            _soundBtn.Visible = soundShown;
+
+            // Lay out top bar items horizontally (right to left)
+            int top = (topBar.Height - _signOutBtn.Height) / 2;
+            _signOutBtn.Left = topBar.Width - _signOutBtn.Width - 20;
+            _signOutBtn.Top = top;
+            _statusPill.Left = _signOutBtn.Left - _statusPill.Width - 12;
+            _statusPill.Top = (topBar.Height - _statusPill.Height) / 2;
+
+            int next = _statusPill.Left - 10;
+            _soundBtn.Visible = !_free;
             if (_traySoundItem != null) _traySoundItem.Visible = !_free;
-            if (soundShown) next = _soundBtn.Left;
-            _modeBtn.Left = next - _modeBtn.Width - 10;
+            if (_soundBtn.Visible) { _soundBtn.Left = next - _soundBtn.Width; _soundBtn.Top = top; next = _soundBtn.Left - 10; }
+            _modeBtn.Left = next - _modeBtn.Width;
             _modeBtn.Top = top;
-            // A full header on a laptop screen (2026-10-05, measured by dashtabs once Knowledge base
-            // made it seven buttons): Light/Dark is the one used least, so it steps out first — it
-            // is on the tray menu too, so it is never lost — and the header's own words stop short of
-            // the first button in "…" rather than being drawn underneath it.
-            bool modeShown = (_free || soundShown) && _modeBtn.Left >= header.TextLeft + HeaderWordsRoom;
-            _modeBtn.Visible = modeShown;
-            header.TextLimit = (modeShown ? _modeBtn.Left : next) - 14;
+            next = _modeBtn.Left - 10;
+            _newTicketBtn.Visible = !_free;
+            if (_newTicketBtn.Visible) { _newTicketBtn.Left = next - _newTicketBtn.Width; _newTicketBtn.Top = top; }
+            topBar.Invalidate();
         }
-        header.Resize += (_, _) => LayoutHeader();
+        topBar.Resize += (_, _) => LayoutHeader();
+        sideNav.Resize += (_, _) => LayoutHeader();
         _layoutHeader = LayoutHeader;
 
-        var canvas = new CanvasPanel(_t) { Dock = DockStyle.Fill, Padding = new Padding(14) };
+        var canvas = new CanvasPanel(_t) { Dock = DockStyle.Fill, Padding = new Padding(18) };
         Controls.Add(canvas);
+        Controls.Add(topBar);
+        Controls.Add(sideBar);
+        sideBar.SendToBack();
         canvas.BringToFront();
 
         // ---- right: chat ----
