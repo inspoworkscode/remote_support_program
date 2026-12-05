@@ -54,9 +54,11 @@
             <p>Send your technicians this link. They sign in on it with their console email and password, and download the console on whatever PC they are at:</p>
             <div class="copy"><code id="techlnk">@Model.PublicUrl/tech/@t.Slug</code> <button class="btn btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('techlnk').textContent)">Copy</button></div>
             <p style="margin-top:14px"><a class="btn" href="/tech/@t.Slug" target="_blank">Open the page</a>
-            @if (Model.TechInstallerReady) { <a class="btn btn-accent" href="/downloads/@t.Slug/technician-setup.exe">Download technician installer</a> }</p>
-            @if (!Model.TechInstallerReady) { <div class="alert alert-warn">The technician setup installer hasn't been uploaded to the platform yet.</div> }
-            <p class="muted" style="font-size:13px">Run Setup to install the technician console on this PC. On first launch, enter the company code <code>@t.Slug</code> if asked.</p>
+            @if (Model.TechInstallerReady) { <a class="btn btn-accent" href="/downloads/@t.Slug/technician-setup.exe">Download technician installer</a> }
+            else if (Model.TechExeReady) { <a class="btn btn-accent" href="/downloads/@t.Slug/technician.exe">Download technician console (.exe)</a> }</p>
+            @if (!Model.TechInstallerReady && !Model.TechExeReady) { <div class="alert alert-warn">The technician download files haven't been uploaded to the platform yet.</div> }
+            @if (!Model.TechInstallerReady && Model.TechExeReady) { <p class="muted" style="font-size:13px">The setup installer is unavailable, but the console EXE is ready. On first launch, enter the company code <code>@t.Slug</code> if asked.</p> }
+            else { <p class="muted" style="font-size:13px">Run Setup to install the technician console on this PC. On first launch, enter the company code <code>@t.Slug</code> if asked.</p> }
         </div>
     </div>
     <div class="card" style="margin-top:20px">

@@ -31,6 +31,7 @@ public sealed class TechModel : PageModel
     public Tenant? Tenant { get; private set; }
     public bool HasLogo => Tenant != null && !string.IsNullOrEmpty(Tenant.LogoFile);
     public bool InstallerAvailable => _payloads.TechnicianInstallerAvailable;
+    public bool ConsoleExeAvailable => _payloads.TechnicianExeAvailable;
 
     [BindProperty] public string Email { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";

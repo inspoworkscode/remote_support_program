@@ -9,6 +9,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        Trace.Write("Main entered; process=" + (Environment.ProcessPath ?? "unknown"));
         // tools/consoleexecheck drives the REAL published .exe through this: the whole first run of a
         // downloaded copy, no window and no question, its answer written to a file.
         if (args.Length == 2 && args[0] == "--set-up") return SetUpForHarness(args[1]);

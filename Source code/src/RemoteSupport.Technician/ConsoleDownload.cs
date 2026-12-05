@@ -100,16 +100,19 @@ public static class ConsoleDownload
     public static async Task<(string? exe, string error)> SetUpAsync(Identity id, string thisExe, HttpClient? http = null)
     {
         var dir = InstallDir(id.Slug);
+        Trace.Write($"download setup: company={id.Slug}; source={thisExe}; destination={dir}");
         var own = http == null;
         http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         Branding? brand;
         try
         {
             var origin = DownloadIdentity.HttpOrigin(id.Server);
+            Trace.Write($"download setup: requesting branding from {origin}/download/{id.Slug}/brand.json");
             // The branding carries the company's server address; never fetched in the clear from the
             // internet, or anyone on the line could point this console at a server of their own.
             if (SecureTransport.Refusal(origin) is { } insecure) return (null, insecure);
             var res = await http.GetAsync($"{origin}/download/{id.Slug}/brand.json");
+            Trace.Write($"download setup: branding response {(int)res.StatusCode}");
             if (res.StatusCode == System.Net.HttpStatusCode.NotFound)
                 return (null, $"\"{id.Slug}\" is not a company this server supports, or its account is not active.");
             res.EnsureSuccessStatusCode();
@@ -119,6 +122,7 @@ public static class ConsoleDownload
             var bdir = Path.Combine(dir, "branding");
             Directory.CreateDirectory(bdir);
             await File.WriteAllTextAsync(Path.Combine(bdir, "brand.json"), json);
+            Trace.Write("download setup: branding saved");
             try
             {
                 var logo = await http.GetAsync($"{origin}/logo/{id.Slug}");
@@ -129,6 +133,7 @@ public static class ConsoleDownload
         }
         catch (Exception ex)
         {
+            Trace.Write("download setup: branding fetch/save failed: " + ex);
             // Offline, with a console already set up for them: that copy will do.
             brand = Branding.LoadFrom(dir);
             if (brand == null || !File.Exists(InstalledExe(id.Slug)))
@@ -139,12 +144,12 @@ public static class ConsoleDownload
         var exe = InstalledExe(id.Slug);
         if (!string.Equals(Path.GetFullPath(thisExe), Path.GetFullPath(exe), StringComparison.OrdinalIgnoreCase) && !SameFile(thisExe, exe))
         {
-            try { File.Copy(thisExe, exe, overwrite: true); }
+            try { File.Copy(thisExe, exe, overwrite: true); Trace.Write("download setup: EXE copied"); }
             catch (IOException ex) when ((ex.HResult & 0xFFFF) is 32 or 33)   // sharing or lock violation: it is running
             {
                 return (null, "The console is open, so it cannot be updated. Close it first — right-click its icon by the clock and choose Exit — then open this file again.");
             }
-            catch (Exception ex) { return (null, $"The console could not be put in {dir}: {ex.Message}"); }
+            catch (Exception ex) { Trace.Write("download setup: EXE copy failed: " + ex); return (null, $"The console could not be put in {dir}: {ex.Message}"); }
         }
         // Copying carries the browser's "downloaded from the internet" mark with it, and Windows
         // would warn about the publisher at every start. It is ours, set up on purpose; the mark stays
@@ -164,6 +169,7 @@ public static class ConsoleDownload
         var name = $"{brand.CompanyName} technician console".Trim();
         foreach (var folder in ShortcutFolders())
         {
+            Trace.Write("download setup: creating shortcut in " + folder);
             try { Directory.CreateDirectory(folder); Shortcut(Path.Combine(folder, SafeName(name) + ".lnk"), exe, name, icon); }
             catch (Exception ex) { Trace.Write($"set up: no shortcut in {folder}: {ex.Message}"); }
         }
@@ -219,8 +225,10 @@ public static class ConsoleDownload
     /// </summary>
     public static int Run(string thisExe)
     {
+        Trace.Write("download setup: first-run entry; source=" + thisExe);
         var id = Identify(thisExe, () => RemoteSupport.UI.AskCompanyDialog.Ask(
             "Which company's console is this? Type its code — the last part of the link you downloaded it from, such as anywhere-it."));
+        Trace.Write(id == null ? "download setup: identity unavailable" : $"download setup: identity via {id.How}, server={id.Server}");
         if (id == null)
         {
             MessageBox.Show("This console could not tell which company it is for. Download it again from your company's technician link.",
@@ -233,7 +241,7 @@ public static class ConsoleDownload
             MessageBox.Show(error, "Technician console", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return 1;
         }
-        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }); }
+        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }); Trace.Write("download setup: installed console started"); }
         catch (Exception ex)
         {
             MessageBox.Show($"The console is set up in {Path.GetDirectoryName(exe)} but could not be started: {ex.Message}",

@@ -58,13 +58,21 @@ else
                     <a href="/portal">portal</a>.
                 </div>
             }
-            else if (!Model.InstallerAvailable)
+            else if (!Model.InstallerAvailable && !Model.ConsoleExeAvailable)
             {
-                <div class="alert alert-warn" style="display:inline-block">The technician setup installer isn't available to download yet. Please ask your administrator.</div>
+                <div class="alert alert-warn" style="display:inline-block">The technician console isn't available to download yet. Please ask your administrator.</div>
             }
             else
             {
-                <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician-setup.exe">Download the technician installer</a>
+                @if (Model.InstallerAvailable)
+                {
+                    <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician-setup.exe">Download the technician installer</a>
+                }
+                else
+                {
+                    <a class="btn btn-lg" style="background:@t.AccentColor;border-color:@t.AccentColor;color:#fff" href="/downloads/@t.Slug/technician.exe">Download the technician console (.exe)</a>
+                    <p class="muted" style="font-size:13px;margin-top:8px">This EXE sets itself up for your Windows user on first launch; no separate installer is needed.</p>
+                }
                 <form method="post" action="/logout" class="muted" style="margin-top:10px;font-size:13px">
                     Windows 10 / 11 &middot; signed in as @Model.Name &middot;
                     <input type="hidden" name="back" value="/tech/@t.Slug"><a href="#" onclick="this.closest('form').submit();return false;">not you?</a>@Html.AntiForgeryToken()
@@ -73,7 +81,7 @@ else
                 <div class="steps card">
                     <h3>Then</h3>
                     <ol style="padding-left:18px;line-height:1.9">
-                        <li>Run Setup and follow the prompts. If the console asks for a company code, enter <strong>@t.Slug</strong>.</li>
+                        <li>Open the downloaded file. If the console asks for a company code, enter <strong>@t.Slug</strong>.</li>
                         <li>Sign in with the same email and password as above. It remembers your email next time.</li>
                     </ol>
                     <p class="muted" style="font-size:13px;margin-top:8px">
